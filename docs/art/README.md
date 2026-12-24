@@ -2,6 +2,8 @@
 
 The look to match is `mockup.png`, plus Dennis's UI kit from 24 December 2026 (panels, buttons, bars, icons, logo, world map, and portraits of Reno, Lumi and Nenek Rimba). The prompts here cover everything the kit doesn't.
 
+The prompts are in ten phases, in the order to make them. Phase 10 is on hold. `python3 tools/make_prompt_zips.py <output folder> <folder with portrait_*.png>` packs one zip per phase.
+
 1. Pick a prompt from `GEMINI_PROMPTS.md`. Attach the pictures it lists. `portrait_*.png` files come from the UI kit, and `plan_*.png` files are in `plans/`.
 2. Save the result in full size under the name shown, in `art_raw/`. Use a transparent background or flat magenta.
 3. Run `python3 tools/import_art.py` (needs `pip install pillow`). It cuts out, slices, shrinks and writes the game files to `assets/`. Add `--preview sheet.png` to see them together. Problems are listed at the end.
