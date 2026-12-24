@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""Turns the big pictures from Gemini (art_raw/) into the small files the game loads (assets/).
+
+    python3 tools/import_art.py                 every picture in art_raw/
+    python3 tools/import_art.py char_reno       only these
+    python3 tools/import_art.py --preview x.png also save an enlarged sheet of the results
+
+Needs Python 3 and Pillow (pip install pillow). Pictures may have a real transparent background or one
+flat colour, such as magenta. File names and sheet order come from docs/art/prompts.json.
+Fixes for single pictures go in art_raw/fixes.json, for example:
+    {"char_reno": {"swap_sides": true}, "char_bobo": {"mirror": "left"}, "enemy_leafling": {"flip": true}}
+swap_sides: Gemini drew the left and right views the wrong way round.
+mirror: use only this side view ("left" or "right") and mirror it for the other.
+flip: the picture faces the wrong way.
+"""
+import json
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageOps
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW, OUT = ROOT / "art_raw", ROOT / "assets"
+
+FRAME = (32, 40)          # one map frame; feet stand at FEET_Y
+FEET_Y = 38
+BATTLE, BOSS = 96, 160
+BUST, HEAD = (192, 160), 64
+SCREEN = (480, 270)
+TILE = ICON = 16
+HEAD_BACK = (29, 43, 90)
+WORD = (160, 40)
+
+
+class ArtError(Exception):
+    pass
+
+
+def cut_out(img):
+    """Returns RGBA with the background removed."""
+    img = img.convert("RGBA")
+    if img.getchannel("A").getextrema()[0] < 32:
+        return img
+    w, h = img.size
+    rgb = img.convert("RGB")
+    edge = [rgb.getpixel((x, y)) for x in range(0, w, max(1, w // 64)) for y in (0, h - 1)]
+    edge += [rgb.getpixel((x, y)) for y in range(0, h, max(1, h // 64)) for x in (0, w - 1)]
+    back = tuple(sorted(c[i] for c in edge)[len(edge) // 2] for i in range(3))
+    far = [c for c in edge if max(abs(a - b) for a, b in zip(c, back)) > 48]
+    if len(far) > len(edge) * 0.25:
+        raise ArtError("the background is neither transparent nor one flat colour (a drawn checkerboard looks like this)")
+    diff = ImageChops.difference(rgb, Image.new("RGB", img.size, back))
+    r, g, b = diff.split()
+    near = ImageChops.lighter(ImageChops.lighter(r, g), b).point(lambda v: 255 if v <= 70 else 0)
+    if back[0] > 180 and back[2] > 180 and back[1] < 90:
+        hole = near           # magenta is never part of the art, so clear it inside shapes too
+    else:                     # any other colour: clear only what touches the edge
+        hole = ImageOps.expand(near, 1, 255)
+        ImageDraw.floodfill(hole, (0, 0), 128)
+        hole = hole.crop((1, 1, w + 1, h + 1)).point(lambda v: 255 if v == 128 else 0)
+    img.putalpha(ImageOps.invert(hole))
+    return img
+
+
+def box(img):
+    return img.getchannel("A").point(lambda v: 255 if v > 96 else 0).getbbox()
+
+
+def trimmed(img, what="picture"):
+    b = box(img)
+    if not b:
+        raise ArtError(f"{what} is empty")
+    return img.crop(b)
+
+
+def shrink(img, size, colours=32, outline=False):
+    """Area-averaged resize with hard edges and a small palette, so it reads as pixel art."""
+    size = (max(1, round(size[0])), max(1, round(size[1])))
+    small = img.convert("RGBa").resize(size, Image.Resampling.BOX).convert("RGBA")
+    alpha = small.getchannel("A").point(lambda v: 255 if v >= 110 else 0)
+    rgb = small.convert("RGB")
+    if colours:
+        rgb = rgb.quantize(colours, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+    rgb.putalpha(alpha)
+    clean = Image.new("RGBA", size, (0, 0, 0, 0))
+    clean.paste(rgb, (0, 0), alpha)
+    if not outline:
+        return clean
+    big = Image.new("RGBA", (size[0] + 2, size[1] + 2), (0, 0, 0, 0))
+    mask = Image.new("L", big.size, 0)
+    for d in ((0, 1), (2, 1), (1, 0), (1, 2)):
+        mask.paste(255, d, alpha)
+    big.paste((26, 20, 32, 255), (0, 0), mask)
+    big.paste(clean, (1, 1), alpha)
+    return big
+
+
+def fit(img, w, h, **kw):
+    pad = 2 if kw.get("outline") else 0
+    k = min((w - pad) / img.width, (h - pad) / img.height)
+    return shrink(img, (img.width * k, img.height * k), **kw)
+
+
+def stand(img, canvas, feet):
+    out = Image.new("RGBA", canvas, (0, 0, 0, 0))
+    out.paste(img, ((canvas[0] - img.width) // 2, feet - img.height), img)
+    return out
+
+
+def cells(img, cols, rows):
+    w, h = img.width / cols, img.height / rows
+    return [img.crop((round(c * w), round(r * h), round((c + 1) * w), round((r + 1) * h))) for r in range(rows) for c in range(cols)]
+
+
+def cover(img, size):
+    return ImageOps.fit(img.convert("RGB"), size, Image.Resampling.BOX)
+
+
+def frames(views):
+    """Four views (down, left, right, up) at one shared scale, in a row."""
+    k = min((FRAME[0] - 2) / max(v.width for v in views), (FEET_Y - 2) / max(v.height for v in views))
+    sheet = Image.new("RGBA", (FRAME[0] * 4, FRAME[1]), (0, 0, 0, 0))
+    for i, v in enumerate(views):
+        sheet.paste(stand(shrink(v, (v.width * k, v.height * k), colours=24, outline=True), FRAME, FEET_Y), (i * FRAME[0], 0))
+    return sheet
+
+
+def convert(prompt, img, fix, bosses, aliases):
+    """Yields (path under assets/, image)."""
+    pid = prompt["id"]
+    group, name = pid.split("_", 1)
+    if fix.get("flip"):
+        img = ImageOps.mirror(img)
+    if group == "char":
+        down, left, right, up = [trimmed(c, f"view {i + 1} of 4") for i, c in enumerate(cells(cut_out(img), 2, 2))]
+        if fix.get("swap_sides"):
+            left, right = right, left
+        if fix.get("mirror") == "left":
+            right = ImageOps.mirror(left)
+        elif fix.get("mirror") == "right":
+            left = ImageOps.mirror(right)
+        yield f"characters/{name}.png", frames([down, left, right, up])
+    elif group in ("battle", "enemy", "prop"):
+        art = trimmed(cut_out(img))
+        if group != "prop":
+            n = BOSS if name in bosses else BATTLE
+            yield f"battle/{name}.png", stand(fit(art, n, n, colours=48), (n, n), n)
+        if group != "battle":
+            left = art if group == "prop" else ImageOps.mirror(art)   # enemies are drawn facing right
+            yield f"characters/{name}.png", frames([left, left, art, left])
+    elif group == "bust":
+        art = trimmed(cut_out(img))
+        yield f"busts/{name}.png", stand(fit(art, *BUST, colours=64), BUST, BUST[1])
+        side = round(art.height * 0.62)
+        top = art.crop((0, 0, art.width, round(art.height * 0.4)))
+        b = box(top)
+        mid = (b[0] + b[2]) // 2
+        head = Image.new("RGBA", (side, side), HEAD_BACK + (255,))
+        crop = art.crop((mid - side // 2, 0, mid - side // 2 + side, side))
+        head.alpha_composite(crop)
+        yield f"portraits/{name}.png", head.convert("RGB").resize((HEAD, HEAD), Image.Resampling.BOX).quantize(48, dither=Image.Dither.NONE).convert("RGB")
+    elif group in ("backdrop", "scene"):
+        yield f"{group}s/{name}.png", cover(img, SCREEN)
+    elif group == "map":
+        w, h = (int(v) for v in prompt["size"].split(" x "))
+        a, b = (int(v) for v in prompt["canvas"].split(":"))
+        if abs(img.width / img.height - a / b) > 0.04 * a / b:
+            raise ArtError(f"the shape is wrong: it should be {prompt['canvas']} like its floor plan, or walls will not line up")
+        k = min(img.width / w, img.height / h)          # drops the plan's black bands
+        x, y = (img.width - w * k) / 2, (img.height - h * k) / 2
+        yield f"maps/{name}.png", img.convert("RGB").resize((w, h), Image.Resampling.BOX, box=(x, y, x + w * k, y + h * k))
+    elif group == "tiles":
+        names = prompt["names"]
+        for n, c in zip(names, cells(img.convert("RGB"), 4, len(names) // 4)):
+            m = round(c.width * 0.02)     # drops a sliver of any neighbour
+            tile = c.crop((m, m, c.width - m, c.height - m)).resize((TILE, TILE), Image.Resampling.BOX)
+            for out in [n] + [a for a, src in aliases["tiles"].items() if src == n]:
+                yield f"tiles/{out}.png", tile
+    elif group == "icons":
+        for n, c in zip(prompt["names"], cells(cut_out(img), 4, 3)):
+            icon = fit(trimmed(c, n), ICON, ICON, colours=16, outline=True)
+            icon = stand(icon, (ICON, ICON), ICON - (ICON - icon.height) // 2)
+            for out in [n] + [a for a, src in aliases["icons"].items() if src == n]:
+                yield f"icons/{out}.png", icon
+    elif group == "ui":                  # call-out words in four rows, or a 4 by 3 sheet of icons
+        words = len(prompt["names"]) == 4
+        for n, c in zip(prompt["names"], cells(cut_out(img), *((1, 4) if words else (4, 3)))):
+            art = trimmed(c, n)
+            icon = fit(art, *WORD) if words else fit(art, ICON, ICON, colours=16)
+            yield f"ui/{n}.png", icon if words else stand(icon, (ICON, ICON), ICON - (ICON - icon.height) // 2)
+
+
+def run(only=(), raw=RAW, out=OUT):
+    data = json.loads((ROOT / "docs/art/prompts.json").read_text())
+    known = {p["id"]: p for p in data["prompts"]}
+    fixes = json.loads((raw / "fixes.json").read_text()) if (raw / "fixes.json").exists() else {}
+    made, problems = [], []
+    for name in only:
+        if name not in known:
+            problems.append(f"{name}: not a name in the prompt set")
+    files = sorted(f for f in raw.iterdir() if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"))
+    for f in files:
+        if only and f.stem not in only:
+            continue
+        if f.stem not in known:
+            if not only:
+                problems.append(f"{f.name}: not a name in the prompt set, skipped")
+            continue
+        try:
+            results = list(convert(known[f.stem], Image.open(f), fixes.get(f.stem, {}), data["bosses"], data["aliases"]))
+        except ArtError as e:
+            problems.append(f"{f.name}: {e}")
+            continue
+        for path, img in results:
+            (out / path).parent.mkdir(parents=True, exist_ok=True)
+            img.save(out / path)
+            made.append(out / path)
+        print(f"{f.name}: {len(results)} file{'s' if len(results) != 1 else ''}")
+    return made, problems
+
+
+def preview(paths, target, zoom=3, width=1500):
+    x = y = row = 8
+    sheet = Image.new("RGB", (width, 8000), (90, 120, 90))
+    for p in paths:
+        im = Image.open(p).convert("RGBA")
+        im = im.resize((im.width * zoom, im.height * zoom), Image.Resampling.NEAREST) if im.width < 200 else im
+        if x + im.width > width:
+            x, y, row = 8, y + row + 8, 0
+        sheet.paste(im, (x, y), im)
+        x, row = x + im.width + 8, max(row, im.height)
+    sheet.crop((0, 0, width, min(8000, y + row + 8))).save(target)
+
+
+def main(args):
+    target = None
+    if "--preview" in args:
+        i = args.index("--preview")
+        target = args[i + 1]
+        del args[i:i + 2]
+    made, problems = run(args)
+    if target and made:
+        preview(made, target)
+    print(f"{len(made)} game files written to assets/")
+    for p in problems:
+        print("PROBLEM", p)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
