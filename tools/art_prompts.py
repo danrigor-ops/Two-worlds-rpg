@@ -31,7 +31,8 @@ TURN = (
     "Bottom left: side view, facing the RIGHT edge of the image. Bottom right: back view. "
     "Clothes, colours and proportions are identical in all four. Proportions: a big head about one third "
     "of the height, short body, simple hands, big eyes. Each figure must still read when shrunk to "
-    "32 by 40 pixels, so use a few bold shapes and no tiny details."
+    "32 by 40 pixels, so use a few bold shapes and no tiny details. Anything the character carries is held close to the "
+    "body, so that every figure is clearly taller than it is wide."
 )
 BATTLE = (
     "Layout: one square image with one full-body figure filling most of it, feet near the bottom. The figure "
@@ -198,7 +199,7 @@ CAST = [
  ("basket_woman", "Woman with a basket", "Chapter 1", "a village woman in a plain blue long blouse and skirt, carrying a big woven basket on one arm", 1),
  ("kopitiam_owner", "Kopitiam owner", "Chapter 1", "a coffee-shop owner in a cream short-sleeved shirt and dark trousers with a small towel over one shoulder", 1),
  ("encik_lim", "Encik Lim", "Chapter 1", "Encik Lim, an elderly sundry-shop keeper with grey hair, round glasses, a pale buttoned shirt and dark trousers", 1),
- ("rambutan_man", "Man with rambutans", "Chapter 1", "a sturdy man in a faded red shirt carrying two big baskets of red rambutans on a shoulder pole", 1),
+ ("rambutan_man", "Man with rambutans", "Chapter 1", "a sturdy man in a faded red shirt holding one basket heaped with red rambutans against his chest with both arms", 1),
  ("passenger_a", "Passenger with a small bag", "Chapter 1", "a man in a green short-sleeved shirt and brown trousers holding a small brown bag", 1),
  ("passenger_b", "Passenger with a parasol", "Chapter 1", "an older woman with silver hair and a soft purple blouse and skirt, holding a folded parasol", 1),
  ("fisherman", "Fisherman", "Chapter 1", "a sun-browned fisherman in a faded blue shirt, rolled trousers and a wide straw hat", 1),

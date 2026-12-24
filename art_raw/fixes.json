@@ -21,5 +21,9 @@
    "gate": [0.05, 0.02, 0.95, 0.98]
   }
  },
- "bust_bobo": {"head": 0.6}
+ "bust_bobo": {"head": 0.6},
+ "bust_old_kettle": {"head": [0.44, 0.38, 0.62]},
+ "bust_clockkeeper": {"head": [0.52, 0.2, 0.78]},
+ "prop_postcard_marker": {"scale": 0.5},
+ "prop_slip_marker": {"scale": 0.55}
 }

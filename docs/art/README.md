@@ -18,7 +18,7 @@ The full-size pictures aren't kept in the repository, because the whole set woul
 | `characters/<id>.png` | 128x40 | Four 32x40 views: down, left, right, up |
 | `battle/<id>.png` | 96x96, bosses 160x160 | Heroes face left, enemies face right |
 | `busts/<id>.png` | 192x160 | Transparent, for dialogue |
-| `portraits/<id>.png` | 64x64 | Head cut from the same picture, on navy |
+| `portraits/<id>.png` | 64x64 | Head cut from the dialogue picture, or from the front view of people who don't have one |
 | `maps/<MAP>.png` | 16 px per map tile | Painted over the floor plan |
 | `tiles/<name>.png` | 16x16 | Names from `content/tiles.json` |
 | `backdrops/<id>.png`, `scenes/<id>.png` | 480x270 | |

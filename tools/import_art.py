@@ -12,7 +12,9 @@ Fixes for single pictures go in art_raw/fixes.json, for example:
 swap_sides: Gemini drew the left and right views the wrong way round.
 mirror: use only this side view ("left" or "right") and mirror it for the other.
 flip: the picture faces the wrong way.
-head: where the middle of the face is in a dialogue picture, from 0 (left) to 1, for the small portrait.
+head: where the middle of the face is in a dialogue picture, from 0 (left) to 1, for the small portrait. Or three
+    numbers: that, the top of the square as a part of the height, and its size as a part of the height.
+scale: how much of the frame an object fills, from 0 to 1. For small things lying on the ground.
 Tile sheets take three more, by tile name:
 crop: the part of the cell to use, as left, top, right, bottom from 0 to 1. For objects drawn with ground around them.
 blend: melt the edges into each other, so a tile repeats without a grid. For open ground and water.
@@ -33,8 +35,9 @@ BATTLE, BOSS = 96, 160
 BUST, HEAD = (192, 160), 64
 SCREEN = (480, 270)
 TILE = ICON = 16
-HEAD_BACK = (29, 43, 90)
+HEAD_BACK = (36, 80, 106)      # as in the UI kit portraits
 WORD = (160, 40)
+KIT_BUSTS = {"reno", "lumi", "nenek"}      # these came with the UI kit
 
 
 class ArtError(Exception):
@@ -160,16 +163,23 @@ def seamless(img, by=0.2):
     return img
 
 
-def frames(views):
+def frames(views, scale=1):
     """Four views (down, left, right, up) at one shared scale, in a row."""
-    k = min((FRAME[0] - 2) / max(v.width for v in views), (FEET_Y - 2) / max(v.height for v in views))
+    k = min((FRAME[0] - 2) / max(v.width for v in views), (FEET_Y - 2) / max(v.height for v in views)) * scale
     sheet = Image.new("RGBA", (FRAME[0] * 4, FRAME[1]), (0, 0, 0, 0))
     for i, v in enumerate(views):
         sheet.paste(stand(shrink(lift(v), (v.width * k, v.height * k), colours=40, outline=True), FRAME, FEET_Y), (i * FRAME[0], 0))
     return sheet
 
 
-def convert(prompt, img, fix, bosses, aliases):
+def face(art, mid, y, side):
+    """A square cut from a bigger picture, for the small portrait."""
+    head = Image.new("RGBA", (side, side), HEAD_BACK + (255,))
+    head.alpha_composite(art.crop((mid - side // 2, y, mid - side // 2 + side, y + side)))
+    return head.convert("RGB").resize((HEAD, HEAD), Image.Resampling.BOX)
+
+
+def convert(prompt, img, fix, bosses, aliases, busts):
     """Yields (path under assets/, image)."""
     pid = prompt["id"]
     group, name = pid.split("_", 1)
@@ -184,6 +194,10 @@ def convert(prompt, img, fix, bosses, aliases):
         elif fix.get("mirror") == "right":
             left = ImageOps.mirror(right)
         yield f"characters/{name}.png", frames([down, left, right, up])
+        if name not in busts:             # nobody drew a dialogue picture, so use the head from the front view
+            side = round(down.height * 0.56)
+            b = box(down.crop((0, 0, down.width, round(down.height * 0.3))))
+            yield f"portraits/{name}.png", face(down, (b[0] + b[2]) // 2, -round(side * 0.04), side)
     elif group in ("battle", "enemy", "prop"):
         art = trimmed(cut_out(img))
         if group != "prop":
@@ -191,18 +205,18 @@ def convert(prompt, img, fix, bosses, aliases):
             yield f"battle/{name}.png", stand(fit(art, n, n, colours=80), (n, n), n)
         if group != "battle":
             left = art if group == "prop" else ImageOps.mirror(art)   # enemies are drawn facing right
-            yield f"characters/{name}.png", frames([left, left, art, left])
+            yield f"characters/{name}.png", frames([left, left, art, left], fix.get("scale", 1))
     elif group == "bust":
         art = trimmed(cut_out(img))
         yield f"busts/{name}.png", stand(fit(art, *BUST, colours=96), BUST, BUST[1])
-        side = round(art.height * 0.62)
+        head = fix.get("head")
+        at, start, part = head if isinstance(head, list) else (head, 0, 0.62)
+        side = round(art.height * part)
         top = art.crop((0, 0, art.width, round(art.height * 0.4)))
         b = box(top)
-        mid = round(fix["head"] * art.width) if "head" in fix else (b[0] + b[2]) // 2
-        head = Image.new("RGBA", (side, side), HEAD_BACK + (255,))
-        crop = art.crop((mid - side // 2, 0, mid - side // 2 + side, side))
-        head.alpha_composite(crop)
-        yield f"portraits/{name}.png", head.convert("RGB").resize((HEAD, HEAD), Image.Resampling.BOX)
+        mid = round(at * art.width) if at is not None else (b[0] + b[2]) // 2
+        y = round(start * art.height)
+        yield f"portraits/{name}.png", face(art, mid, y, side)
     elif group in ("backdrop", "scene"):
         yield f"{group}s/{name}.png", cover(img, SCREEN)
     elif group == "map":
@@ -243,6 +257,7 @@ def run(only=(), raw=RAW, out=OUT):
     data = json.loads((ROOT / "docs/art/prompts.json").read_text())
     known = {p["id"]: p for p in data["prompts"]}
     fixes = json.loads((raw / "fixes.json").read_text()) if (raw / "fixes.json").exists() else {}
+    busts = {n[5:] for n in known if n.startswith("bust_")} | KIT_BUSTS
     made, problems = [], []
     for name in only:
         if name not in known:
@@ -256,7 +271,7 @@ def run(only=(), raw=RAW, out=OUT):
                 problems.append(f"{f.name}: not a name in the prompt set, skipped")
             continue
         try:
-            results = list(convert(known[f.stem], Image.open(f), fixes.get(f.stem, {}), data["bosses"], data["aliases"]))
+            results = list(convert(known[f.stem], Image.open(f), fixes.get(f.stem, {}), data["bosses"], data["aliases"], busts))
         except ArtError as e:
             problems.append(f"{f.name}: {e}")
             continue
