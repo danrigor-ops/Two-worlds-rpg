@@ -16,6 +16,7 @@ var buttons := {
 	"a": [Vector2(448, 206), 20.0, "confirm", "A"],
 	"b": [Vector2(408, 240), 16.0, "cancel", "B"],
 	"swap": [Vector2(404, 188), 14.0, "swap", "S"],
+	"run": [Vector2(364, 212), 14.0, "run", "R"],
 	"menu": [Vector2(400, 20), 12.0, "menu", "M"],
 }
 var _touches := {}  # touch index -> button name

@@ -8,6 +8,9 @@ const DIRS := {
 	"right": Vector2(1, 0), "up": Vector2(0, -1),
 }
 
+const CYCLE := 50.0       # pixels covered by one full cycle (two footsteps)
+const REST := 0.1         # seconds without moving before standing still
+
 var member_id := ""
 var facing := "down"
 var floats := false
@@ -18,7 +21,11 @@ var _frame_h := 40
 var _order: Array = ["down", "left", "right", "up"]
 var _moving := false
 var _anim_time := 0.0
-var _rows := 1           # rows in the sheet; more than one means walking steps
+var _running := false
+var _travelled := 0.0    # pixels moved; picks the step, so feet match the ground
+var _rest := 0.0
+var _still: Texture2D
+var _steps := {}         # "walk" / "run" -> sheet with one row per step
 var _shadow := true
 
 
@@ -41,11 +48,18 @@ func setup(id: String) -> void:
 	_order = a.get("frame_order", _order)
 	floats = a.get("floats", false)
 	sprite = Sprite2D.new()
-	sprite.texture = Assets.texture(Assets.manifest["characters"][id])
+	_still = Assets.texture(Assets.manifest["characters"][id])
+	sprite.texture = _still
+	for gait: String in ["walk", "run"]:
+		var tex := Assets.gait(id, gait)
+		if tex:
+			_steps[gait] = tex
+	# A standing sheet can also carry its own steps in extra rows.
+	if _steps.is_empty() and _still.get_height() > _frame_h:
+		_steps["walk"] = _still
 	sprite.region_enabled = true
 	sprite.centered = true
 	sprite.offset = Vector2((0.5 - float(a.get("origin_x", 0.5))) * _frame_w, (0.5 - float(a.get("origin_y", 0.95))) * _frame_h)
-	_rows = maxi(1, sprite.texture.get_height() / _frame_h)
 	add_child(sprite)
 	alert = Sprite2D.new()
 	alert.texture = Assets.ui("bubble_alert")
@@ -86,37 +100,53 @@ func place_at(pos: Vector2, new_facing: String = "") -> void:
 	global_position = pos
 	velocity = Vector2.ZERO
 	_moving = false
+	_travelled = 0.0
 	if new_facing in DIRS:
 		facing = new_facing
 	_update_frame()
 
 
 ## Moves with collision. Returns true if the character actually moved.
-func walk(dir: Vector2, speed: float) -> bool:
+func walk(dir: Vector2, speed: float, running := false) -> bool:
 	var before := global_position
 	velocity = dir * speed
 	move_and_slide()
 	face(dir)
-	_moving = global_position.distance_squared_to(before) > 0.0001
-	return _moving
+	return _moved(global_position - before, running)
 
 
 ## Follower movement: step straight onto a recorded trail point.
-func follow_to(pos: Vector2) -> void:
+func follow_to(pos: Vector2, running := false) -> void:
 	var d := pos - global_position
-	_moving = d.length_squared() > 0.0001
-	if _moving:
+	if _moved(d, running):
 		face(d)
 	global_position = pos
+
+
+func _moved(d: Vector2, running: bool) -> bool:
+	if d.length_squared() <= 0.0001:
+		return false
+	_moving = true
+	_running = running
+	_rest = 0.0
+	_travelled = fposmod(_travelled + d.length(), CYCLE)
+	return true
 
 
 func _process(delta: float) -> void:
 	_anim_time += delta
 	var y := 0.0
-	if _rows > 1:
-		_update_frame()
-	elif _moving and int(_anim_time * 8.0) % 2 == 0:
-		y -= 1.0
+	_rest += delta
+	if _rest > REST:
+		_moving = false
+		_travelled = 0.0
+	if _moving:
+		var lift := absf(sin(_travelled / CYCLE * TAU))
+		if _steps.is_empty():
+			y -= roundf(lift)
+		elif _running:
+			y -= roundf(lift * 2.0)
+	_update_frame()
 	if alert.visible:
 		alert.position = Vector2(0, -48 + roundf(sin(_anim_time * 4.0) * 1.5))
 	if floats:
@@ -128,5 +158,10 @@ func _update_frame() -> void:
 	if sprite == null:
 		return
 	var i := maxi(0, _order.find(facing))
-	var step := int(_anim_time * 8.0) % _rows if _moving else 0
+	var sheet: Texture2D = _steps.get("run" if _running else "walk", _steps.get("walk", _still)) if _moving else _still
+	sprite.texture = sheet
+	var step := 0
+	if _moving:
+		var rows := maxi(1, sheet.get_height() / _frame_h)
+		step = int(_travelled / CYCLE * rows) % rows
 	sprite.region_rect = Rect2(i * _frame_w, step * _frame_h, _frame_w, _frame_h)

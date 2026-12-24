@@ -243,6 +243,13 @@ static func _sheet_fits(tex: Texture2D, a: Dictionary) -> bool:
 	return tex.get_width() == int(a["frame_width"]) * a["frame_order"].size() and tex.get_height() % int(a["frame_height"]) == 0
 
 
+## A hero's moving steps: assets/characters/<id>_walk.png or <id>_run.png, one
+## row per step, or null. tools/walk_frames.py draws them from the standing sheet.
+func gait(char_id: String, name: String) -> Texture2D:
+	var tex := find_art("characters", "%s_%s" % [art_id(char_id), name])
+	return tex if tex and _sheet_fits(tex, character_entry(char_id)) else null
+
+
 # --- Tileset -----------------------------------------------------------------
 
 func tileset() -> TileSet:

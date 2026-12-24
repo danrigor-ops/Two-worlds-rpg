@@ -19,6 +19,7 @@ const KEYS := {
 	"cancel": [KEY_X, KEY_BACKSPACE],
 	"swap": [KEY_C, KEY_TAB],
 	"menu": [KEY_M, KEY_ESCAPE],
+	"run": [KEY_SHIFT],
 }
 const PAD_BUTTONS := {
 	"move_up": [JOY_BUTTON_DPAD_UP],
@@ -29,6 +30,7 @@ const PAD_BUTTONS := {
 	"cancel": [JOY_BUTTON_B],
 	"swap": [JOY_BUTTON_Y],
 	"menu": [JOY_BUTTON_START],
+	"run": [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER],
 }
 const PAD_AXES := {
 	"move_up": [JOY_AXIS_LEFT_Y, -1.0],
@@ -140,3 +142,8 @@ func move_vector(mode: int) -> Vector2:
 	if current_mode() != mode:
 		return Vector2.ZERO
 	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
+
+
+## True for as long as the button is down.
+func held(action: StringName, mode: int) -> bool:
+	return current_mode() == mode and Input.is_action_pressed(action)
