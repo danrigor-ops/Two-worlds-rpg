@@ -4,7 +4,7 @@ A whimsical pixel-art RPG set in 1963 Malaysia, built in **Godot 4**.
 Spirit kids Reno and Lumi sneak out of Kampung Akar to see a human train.
 The first target is the 20 to 30 minute prologue, *The Great Escape*.
 
-The interface, logo, map and first three portraits are finished art. Characters, maps and backdrops are still **generated placeholders** that get replaced one PNG at a time (see [Adding art](#adding-art)).
+The interface, logo, world map and the Prologue's characters, battles and title picture are finished art. Later chapters and the maps are still mostly **generated placeholders** that get replaced one PNG at a time (see [Adding art](#adding-art)).
 
 ![Title](docs/screenshots/new-title.png)
 ![Dialogue](docs/screenshots/new-dialogue.png)

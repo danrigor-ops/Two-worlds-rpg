@@ -5,3 +5,8 @@
 export_presets.cfg
 /build/
 .DS_Store
+# Full-size pictures from Gemini. They live in the project files, not here.
+/art_raw/*.png
+/art_raw/*.jpg
+/art_raw/*.jpeg
+/art_raw/*.webp

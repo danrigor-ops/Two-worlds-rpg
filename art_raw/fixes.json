@@ -1,0 +1,29 @@
+{
+ "tiles_1": {
+  "skip": ["exit", "dark_grass", "glowcap"],
+  "blend": ["grass", "path", "flowers", "water", "root_wall"],
+  "crop": {
+   "grass": [0.14, 0.14, 0.86, 0.86],
+   "flowers": [0.1, 0.1, 0.92, 0.92],
+   "door": [0.14, 0.1, 0.88, 0.88],
+   "stall": [0.05, 0.1, 0.95, 0.9],
+   "crate": [0.23, 0.14, 0.77, 0.88]
+  }
+ },
+ "tiles_2": {
+  "skip": ["pit", "wall", "table"],
+  "blend": ["laterite"],
+  "crop": {
+   "bed": [0.25, 0.14, 0.76, 0.88],
+   "rug": [0.27, 0.27, 0.73, 0.73],
+   "laterite": [0.25, 0.2, 0.75, 0.7],
+   "jetty": [0.22, 0.02, 0.78, 0.98],
+   "gate": [0.05, 0.02, 0.95, 0.98]
+  }
+ },
+ "bust_bobo": {"head": 0.6},
+ "bust_old_kettle": {"head": [0.44, 0.38, 0.62]},
+ "bust_clockkeeper": {"head": [0.52, 0.2, 0.78]},
+ "prop_postcard_marker": {"scale": 0.5},
+ "prop_slip_marker": {"scale": 0.55}
+}
