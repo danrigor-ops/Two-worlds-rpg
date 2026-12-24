@@ -23,6 +23,7 @@ func set_map(map: MapData) -> void:
 		for x in map.width:
 			_paint(map, Vector2i(x, y))
 	_texture = ImageTexture.create_from_image(_image)
+	queue_redraw()   # the party may arrive on the same spot it left; the old texture is gone
 
 
 func update_cell(map: MapData, cell: Vector2i) -> void:
