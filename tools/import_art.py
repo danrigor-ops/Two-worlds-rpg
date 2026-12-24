@@ -15,16 +15,17 @@ flip: the picture faces the wrong way.
 head: where the middle of the face is in a dialogue picture, from 0 (left) to 1, for the small portrait. Or three
     numbers: that, the top of the square as a part of the height, and its size as a part of the height.
 scale: how much of the frame an object fills, from 0 to 1. For small things lying on the ground.
-Tile sheets take three more, by tile name:
+Tile sheets take four more, by tile name:
 crop: the part of the cell to use, as left, top, right, bottom from 0 to 1. For objects drawn with ground around them.
 blend: melt the edges into each other, so a tile repeats without a grid. For open ground and water.
+even: take out slow light and dark patches, which show up as spots or stripes when a tile repeats.
 skip: leave this tile out, so the game keeps its own.
 """
 import json
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW, OUT = ROOT / "art_raw", ROOT / "assets"
@@ -151,6 +152,14 @@ def unframed(img):
     return trimmed(inner)
 
 
+def evened(img):
+    """The same brightness all over: the fine detail, on the picture's average colour."""
+    slow = img.filter(ImageFilter.GaussianBlur(img.width / 5))
+    mean = img.resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))
+    detail = ImageChops.subtract(img, slow, scale=1, offset=128)
+    return ImageChops.add(detail, Image.new("RGB", img.size, mean), scale=1, offset=-128)
+
+
 def seamless(img, by=0.2):
     """Fades the right and bottom edges into the left and top ones, so copies join without a line."""
     for turn in (Image.Transpose.TRANSPOSE, Image.Transpose.TRANSPOSE):     # across, then down
@@ -234,6 +243,8 @@ def convert(prompt, img, fix, bosses, aliases, busts):
                 continue
             x0, y0, x1, y1 = fix.get("crop", {}).get(n, (0.02, 0.02, 0.98, 0.98))     # drops a sliver of any neighbour
             tile = c.crop((round(x0 * c.width), round(y0 * c.height), round(x1 * c.width), round(y1 * c.height)))
+            if n in fix.get("even", []):
+                tile = evened(tile)
             if n in fix.get("blend", []):
                 tile = seamless(tile)
             tile = tile.resize((TILE, TILE), Image.Resampling.BOX)
