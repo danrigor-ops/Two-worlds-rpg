@@ -555,6 +555,14 @@ func _test_art(assets: Node) -> void:
 	check(MapData.feet_to_cell(painted.leader().global_position) == Vector2i(4, 4), "the bed still stops Reno on a painted map")
 	await _press_for("move_up", 90)
 	check(MapData.feet_to_cell(painted.leader().global_position) == Vector2i(4, 2), "walls still stop Reno on a painted map")
+	await _wait(5)
+	var redraws := [0]
+	painted.minimap.draw.connect(func() -> void: redraws[0] += 1)
+	await _wait(3)
+	var idle: int = redraws[0]
+	painted.minimap.set_map(painted.map)
+	await _wait(3)
+	check(idle == 0 and redraws[0] == 1, "a new map redraws the minimap even when the party stands on the same spot")
 	root.remove_child(painted)
 	painted.free()
 	assets.art_root = "res://assets/"
