@@ -642,6 +642,18 @@ func _test_battle_feedback(gs: Node, im: Node, opts: Node) -> void:
 	menu.close()
 	menu.queue_free()
 	await _wait(1)
+
+	# A finished boss picture is up to 160 wide, standing at FEET_BOSS.
+	var clear := true
+	var picture_end: float = Battle.FEET_BOSS.x + 80.0
+	var foes: Dictionary = JsonUtil.load_dict(Battle.ENEMIES_PATH)["enemies"]
+	for id: String in foes:
+		var tag := BattleHud.boss_tag(foes[id]["name"], 31)
+		if tag.end.x > 476.0 or tag.position.x < picture_end - 8.0:
+			printerr("    %s: %s" % [id, tag])
+			clear = false
+	clear = clear and BattleHud.BOSS_X >= picture_end and 6 + BattleHud.ORDER_ROW * 26 <= Battle.FEET_BOSS.x - 80.0
+	check(clear, "boss name plates fit on screen and stay beside the boss's picture")
 	_sections_done += 1
 
 
