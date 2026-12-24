@@ -7,33 +7,24 @@ signal closed
 
 var shop_id := ""
 var row := 0
-var panel: Panel
 var title_label: Label
-var list_label: Label
+var purse_label: Label
+var list: MenuList
 var detail_label: Label
 var _items: Array = []
 
 
 func _ready() -> void:
 	layer = 15
-	panel = Panel.new()
-	panel.theme = Assets.ui_theme
-	panel.position = Vector2(4, 4)
-	panel.size = Vector2(232, 152)
-	add_child(panel)
-	title_label = Label.new()
-	title_label.position = Vector2(8, 3)
-	title_label.add_theme_color_override("font_color", Assets.UI_GOLD)
-	panel.add_child(title_label)
-	list_label = Label.new()
-	list_label.position = Vector2(8, 18)
-	panel.add_child(list_label)
-	detail_label = Label.new()
-	detail_label.position = Vector2(8, 100)
-	detail_label.size = Vector2(216, 48)
-	detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail_label.add_theme_color_override("font_color", Color("#c9d3f0"))
-	panel.add_child(detail_label)
+	add_child(UI.panel("panel_menu", Rect2(70, 20, 340, 230)))
+	title_label = UI.label(Rect2(90, 28, 200, 20), "", Assets.UI_GOLD)
+	add_child(title_label)
+	purse_label = UI.label(Rect2(260, 28, 128, 20), "", Assets.UI_TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	add_child(purse_label)
+	list = MenuList.new().setup(Rect2(96, 54, 294, 120), 22)
+	add_child(list)
+	detail_label = UI.wrapped(Rect2(90, 184, 300, 54), Assets.UI_SOFT)
+	add_child(detail_label)
 	visible = false
 
 
@@ -86,13 +77,12 @@ func buy(item_id: String) -> String:
 
 
 func _refresh(feedback: String) -> void:
-	title_label.text = "%s     Dewdrops %d" % [shop_def(shop_id).get("name", "Stall"), int(GameState.data["wallet"]["dewdrops"])]
+	title_label.text = shop_def(shop_id).get("name", "Stall")
+	purse_label.text = "Dewdrops %d" % int(GameState.data["wallet"]["dewdrops"])
 	var defs := GameState.item_defs()
-	var lines: PackedStringArray = []
-	for i in _items.size():
-		var d: Dictionary = defs.get(_items[i], {})
-		lines.append("%s%-18s %d DP  (have %d)" % ["> " if i == row else "  ", d.get("name", _items[i]), int(d.get("price_dp", 0)), GameState.item_count(_items[i])])
-	list_label.text = "\n".join(lines)
+	list.set_rows(_items.map(func(id: String) -> Dictionary:
+		var d: Dictionary = defs.get(id, {})
+		return {"text": "%s  (have %d)" % [d.get("name", id), GameState.item_count(id)], "icon": Assets.item_icon(id), "right": "%d DP" % int(d.get("price_dp", 0))}), row)
 	if feedback != "":
 		detail_label.text = feedback
 	elif not _items.is_empty():

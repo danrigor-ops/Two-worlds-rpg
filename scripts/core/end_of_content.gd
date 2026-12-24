@@ -42,30 +42,25 @@ static func chapter_number(s: Array) -> int:
 
 func _ready() -> void:
 	InputManager.set_base_mode(InputManager.Mode.CUTSCENE)
-	var bg := ColorRect.new()
-	bg.color = Color("#1a1838")
-	bg.size = Vector2(240, 160)
-	add_child(bg)
 	var s := stage()
 	var next := chapter_number(s) + 1
 	_continue = s[5] and next <= BUILT_UP_TO
 	var next_label := "Epilogue" if next == 11 else "Chapter %d" % next
+	# The next chapter's picture if there is one, else the map with a dark veil.
+	var art := Assets.find_art("scenes", "epilogue" if next >= 11 else "chapter_%02d" % next)
+	add_child(UI.backdrop(art if art else Assets.find_art("scenes", "world_map"), 0.35 if art else 0.6))
+	add_child(UI.panel("panel_menu", Rect2(80, 40, 320, 186)))
 	var lines := [
-		[s[1], 16, Assets.UI_GOLD, 28],
-		[s[2], 8, Assets.UI_TEXT, 50],
-		[s[3], 8, Color("#9fb0d8"), 80],
-		[s[4], 8, Assets.UI_TEXT, 92],
-		["Your game is saved." if _continue or not s[5] else "%s isn't built yet. Saved." % next_label, 8, Color("#9fb0d8"), 118],
-		["Press A to begin " + next_label if _continue else "Press A to return to the title", 8, Assets.UI_GOLD, 140],
+		[s[1], Assets.UI_GOLD, 52, 2],
+		[s[2], Assets.UI_TEXT, 92, 1],
+		[s[3], Assets.UI_SOFT, 126, 1],
+		[s[4], Assets.UI_TEXT, 144, 1],
+		["Your game is saved." if _continue or not s[5] else "%s isn't built yet. Saved." % next_label, Assets.UI_SOFT, 172, 1],
+		["Press A to begin " + next_label if _continue else "Press A to return to the title", Assets.UI_GOLD, 194, 1],
 	]
 	for l: Array in lines:
-		var label := Label.new()
-		label.text = l[0]
-		label.add_theme_font_size_override("font_size", l[1])
-		label.add_theme_color_override("font_color", l[2])
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.position = Vector2(0, l[3])
-		label.size = Vector2(240, 20)
+		var label := UI.label(Rect2(80, l[2], 320, 20 * l[3]), l[0], l[1], HORIZONTAL_ALIGNMENT_CENTER)
+		label.add_theme_font_size_override("font_size", Assets.FONT_SIZE * l[3])
 		add_child(label)
 
 

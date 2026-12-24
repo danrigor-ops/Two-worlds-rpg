@@ -7,8 +7,7 @@ signal closed(solved: bool)
 
 var jar := CoinJar.new()
 var row := 0
-var panel: Panel
-var list_label: Label
+var list: MenuList
 var pile_label: Label
 var msg_label: Label
 var _rows: Array = []
@@ -16,30 +15,14 @@ var _rows: Array = []
 
 func _ready() -> void:
 	layer = 15
-	panel = Panel.new()
-	panel.theme = Assets.ui_theme
-	panel.position = Vector2(4, 4)
-	panel.size = Vector2(232, 152)
-	add_child(panel)
-	var title := Label.new()
-	title.text = "Encik Lim's coins: make piles of 50 cents"
-	title.position = Vector2(8, 3)
-	title.add_theme_color_override("font_color", Assets.UI_GOLD)
-	panel.add_child(title)
-	list_label = Label.new()
-	list_label.position = Vector2(8, 18)
-	panel.add_child(list_label)
-	pile_label = Label.new()
-	pile_label.position = Vector2(124, 18)
-	pile_label.size = Vector2(100, 70)
-	pile_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	panel.add_child(pile_label)
-	msg_label = Label.new()
-	msg_label.position = Vector2(8, 100)
-	msg_label.size = Vector2(216, 48)
-	msg_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	msg_label.add_theme_color_override("font_color", Color("#c9d3f0"))
-	panel.add_child(msg_label)
+	add_child(UI.panel("panel_menu", Rect2(50, 14, 380, 242)))
+	add_child(UI.label(Rect2(70, 22, 340, 20), "Encik Lim's coins: make piles of 50 cents", Assets.UI_GOLD))
+	list = MenuList.new().setup(Rect2(78, 50, 170, 126), 20)
+	add_child(list)
+	pile_label = UI.wrapped(Rect2(264, 50, 146, 120))
+	add_child(pile_label)
+	msg_label = UI.wrapped(Rect2(70, 190, 340, 54), Assets.UI_SOFT)
+	add_child(msg_label)
 	visible = false
 
 
@@ -108,14 +91,12 @@ func choose(value: Variant) -> void:
 
 func _refresh() -> void:
 	_rows = []
-	var lines: PackedStringArray = []
 	for v: int in CoinJar.DENOMS:
 		_rows.append(v)
 	_rows.append("repour")
-	for i in _rows.size():
-		var v: Variant = _rows[i]
-		var text: String = "Tip the jar out again" if v is String else "%2d cents  x%d" % [v, int(jar.remaining.get(v, 0))]
-		lines.append(("> " if i == row else "  ") + text)
-	list_label.text = "\n".join(lines)
+	list.set_rows(_rows.map(func(v: Variant) -> Dictionary:
+		if v is String:
+			return {"text": "Tip the jar out again"}
+		return {"text": "%d cents" % v, "right": "x%d" % int(jar.remaining.get(v, 0))}), row)
 	var pile_text := " + ".join(jar.pile.map(func(c: int) -> String: return str(c)))
 	pile_label.text = "Pile: %d cents\n%s\n\nStacks done: %d of %d" % [jar.pile_total(), pile_text, jar.piles_done, jar.piles_needed()]

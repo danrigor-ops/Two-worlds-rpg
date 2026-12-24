@@ -7,7 +7,7 @@ var root: Window
 var _passed := 0
 var _failed: Array[String] = []
 var _sections_done := 0
-const SECTIONS := 28
+const SECTIONS := 31
 
 
 func check(cond: bool, label: String) -> void:
@@ -25,6 +25,9 @@ func run(t: SceneTree) -> int:
 	saves.save_dir = "user://test_saves/"
 	saves.export_dir = "user://test_exports/"
 	saves.delete_all()
+	var opts: Node = root.get_node("Options")
+	opts.path = "user://test_options.json"
+	opts.reset()
 	var gs: Node = root.get_node("GameState")
 	var im: Node = root.get_node("InputManager")
 	var assets: Node = root.get_node("Assets")
@@ -58,6 +61,13 @@ func run(t: SceneTree) -> int:
 
 	print("Combat rules")
 	_test_combat()
+
+	print("Options and dropped-in art")
+	_test_options(opts, gs)
+	_test_art(assets)
+
+	print("Battle feedback and the menu pages")
+	await _test_battle_feedback(gs, im, opts)
 
 	print("Leafling tutorial battle")
 	await _test_leafling(gs, im)
@@ -299,7 +309,7 @@ func _talk(scene: Node, cell: Vector2i, im: Node, choice := 0) -> void:
 
 func _test_exploration(gs: Node, im: Node) -> void:
 	gs.new_game()
-	gs.data["settings"]["instant_text"] = true
+	root.get_node("Options").set_value("text_speed", 0.0)
 	var scene: Node = load("res://scenes/exploration.tscn").instantiate()
 	root.add_child(scene)
 	tree.current_scene = scene
@@ -489,9 +499,133 @@ func _wait_menu(battle: Node) -> void:
 		await tree.process_frame
 
 
+func _test_options(opts: Node, gs: Node) -> void:
+	opts.reset()
+	check(opts.value("battle_speed") == 1.0 and gs.setting("minimap") == true, "options start at their defaults")
+	opts.step("battle_speed", -1)
+	check(opts.value("battle_speed") == 2.0 and opts.label("battle_speed") == "Fastest", "stepping back from the first value wraps to the last")
+	check(not opts.set_value("battle_speed", 9.0) and not opts.set_value("nonsense", 1), "unknown options and values are refused")
+	opts._read()
+	check(opts.value("battle_speed") == 2.0, "options are read back from disk")
+	opts.reset()
+	gs.new_game()
+	var old: Dictionary = gs.to_dict()
+	old["settings"] = {"diagonal_movement": false, "timing_window_scale": 1.5, "instant_text": true}
+	check(gs.load_from_dict(old).is_empty(), "a save with the old settings still loads")
+	check(opts.value("timing_window_scale") == 1.5 and opts.value("diagonal_movement") == false and opts.value("text_speed") == 0.0, "and its settings carry over once")
+	opts.set_value("timing_window_scale", 2.0)
+	gs.load_from_dict(old)
+	check(opts.value("timing_window_scale") == 2.0, "but never replace options chosen on this device")
+	opts.reset()
+	_sections_done += 1
+
+
+## Finished PNGs are used by name; wrong sizes fall back to the placeholder.
+func _test_art(assets: Node) -> void:
+	var dir := "user://test_art/"
+	var save := func(path: String, w: int, h: int, c: Color) -> void:
+		DirAccess.make_dir_recursive_absolute((dir + path).get_base_dir())
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		img.fill(c)
+		img.save_png(dir + path)
+	save.call("characters/bobo.png", 128, 160, Color.RED)
+	save.call("characters/nenek.png", 100, 40, Color.RED)
+	save.call("battle/galen.png", 96, 96, Color.RED)
+	save.call("tiles/grass.png", 16, 16, Color.RED)
+	save.call("maps/KA-02.png", 320, 240, Color.RED)
+	save.call("maps/KA-01.png", 64, 64, Color.RED)
+	assets.art_root = dir
+	assets.refresh_art()
+	check(assets.texture("bobo_overworld").get_height() == 160, "a finished sheet with walking steps replaces the placeholder")
+	check(assets.texture("nenek_overworld").get_width() == 128, "a sheet of the wrong size is ignored")
+	check(assets.battle_sprite("galen", "hero", false)["flip"] == false and assets.battle_sprite("galen", "enemy", true)["flip"] == true, "a hero fought as a boss is turned round")
+	check(assets.battle_sprite("leafling", "enemy", false)["scale"] == 2, "without battle art the map sprite is enlarged")
+	var atlas: Image = assets.tileset().get_source(0).texture.get_image()
+	check(atlas.get_pixel(3, 3) == Color.RED and atlas.get_pixel(assets.tile_index("path") * 16 + 3, 3) != Color.RED, "one finished tile replaces only that tile")
+	check(assets.map_painting("KA-02", Vector2i(320, 240)) != null and assets.map_painting("KA-01", Vector2i(640, 480)) == null, "a painted map is used only when it matches the map's size")
+	assets.art_root = "res://assets/"
+	assets.refresh_art()
+	check(assets.bust("reno") != null and assets.ui("panel_menu") != null and assets.ui("status_poison") != null, "the UI kit and busts are in place")
+	for name: String in assets.FRAMES:
+		check(assets.ui(name) != null, "UI frame %s exists" % name)
+
+	# Dialogue longer than the box is cut into boxfuls without losing a word.
+	var fits := true
+	var whole := true
+	var longest := 0
+	for id: String in Dialogue.scene_ids():
+		for step: Dictionary in Dialogue.scene(id):
+			if step.has("text"):
+				var pages := DialogueBox.split_pages(step["text"], 350.0)
+				fits = fits and Array(pages).all(func(p: String) -> bool: return DialogueBox._fits(p, 350.0))
+				whole = whole and " ".join(pages) == step["text"]
+				longest = maxi(longest, pages.size())
+	check(fits and whole and longest > 1, "long dialogue is split into boxfuls and nothing is cut off")
+	_sections_done += 1
+
+
+func _test_battle_feedback(gs: Node, im: Node, opts: Node) -> void:
+	gs.new_game()
+	gs.add_member("lumi")
+	im.set_base_mode(im.Mode.EXPLORE)
+	var b := Battle.new()
+	b.auto_judge = "good"
+	b.speed = 20.0
+	root.add_child(b)
+	b.start("leafling_tutorial")
+	await _wait_menu(b)
+	check(b._hud.cards.size() == 2 and b._hud.menu_panel.visible and b._hud.menu.rows.size() == b._menu_items.size(), "the battle shows two party cards and the command menu")
+	await _tap("menu")
+	check(im.current_mode() == im.Mode.OPTIONS and b._options.visible, "options open from a battle")
+	await _tap("cancel")
+	check(im.current_mode() == im.Mode.BATTLE and b._menu_open, "and closing them returns to the same menu")
+	var foe: Dictionary = b.combat.side("enemy")[0]
+	b._fx._numbers.clear()
+	b._show_hit(foe, 12, "leaf", "perfect")
+	check(b._fx._numbers.size() == 1 and b._fx._numbers[0]["text"] == "12" and b._shake > 0.0, "a hit shows its damage and shakes the field")
+	b._shake = 8.0
+	opts.set_value("screen_shake", 0.0)
+	await _wait(2)
+	check(b._world.position == Vector2.ZERO, "screen shake can be turned off")
+	foe["hp"] = 0
+	b._show_hit(foe, 5, "hit")
+	check(b._sprites[foe["id"]].down, "a beaten enemy falls")
+
+	# Automatic timing: no press needed, always Good.
+	opts.set_value("auto_timing", true)
+	b.auto_judge = ""
+	b._cue_result = ""
+	var got: Array[String] = []
+	b._cue_done.connect(func(r: String) -> void: got.append(r))
+	b._cue_time_us = Time.get_ticks_usec() - 400000   # far too late to count as a press
+	b._cue_active = true
+	await _wait(2)
+	check(got == ["good"], "automatic timing always scores Good")
+	opts.reset()
+	b._end("escape")
+	await _wait(2)
+
+	# Every menu page opens, with something to read on each row.
+	gs.set_flag("ch01_guardian_bloom_learned")
+	gs.add_key_item("equip_moth_wing_charm")
+	var menu := PauseMenu.new()
+	root.add_child(menu)
+	menu.open()
+	for i in PauseMenu.TABS.size():
+		check(menu.tab == i and menu._rows.all(func(r: Dictionary) -> bool: return r["text"] != "" and r.has("detail")), "menu page %s opens" % PauseMenu.TABS[i])
+		menu._move(1)
+	check(PauseMenu.equipment_rows().size() == 1 and PauseMenu.equipment_rows()[0]["right"] == "Lumi", "charms are listed with who wears them")
+	check(PauseMenu.skill_rows().any(func(r: Dictionary) -> bool: return "Guardian Bloom" in r["text"]) and not PauseMenu.skill_rows().any(func(r: Dictionary) -> bool: return "Ripple" in r["text"]), "only learned skills are listed")
+	check(PauseMenu.map_rows().size() == 1, "the map starts with Kampung Akar alone")
+	menu.close()
+	menu.queue_free()
+	await _wait(1)
+	_sections_done += 1
+
+
 func _test_leafling(gs: Node, im: Node) -> void:
 	gs.new_game()
-	gs.data["settings"]["instant_text"] = true
+	root.get_node("Options").set_value("text_speed", 0.0)
 	for f in ["p00_seen", "lumi_joined", "elder_warning_heard"]:
 		gs.set_flag(f)
 	gs.add_member("lumi")
@@ -605,7 +739,7 @@ func _face_and_press(scene: Node, cell: Vector2i, facing: String, im: Node) -> v
 
 func _test_roots(gs: Node, im: Node) -> void:
 	gs.new_game()
-	gs.data["settings"]["instant_text"] = true
+	root.get_node("Options").set_value("text_speed", 0.0)
 	for f in ["p00_seen", "lumi_joined", "elder_warning_heard", "bobo_parcel_quest_started", "leafling_tutorial_complete", "bobo_parcel_returned"]:
 		gs.set_flag(f)
 	gs.add_member("lumi")
@@ -765,7 +899,7 @@ func _test_saves(gs: Node, im: Node) -> void:
 	# Autosave after a map transition, not during it.
 	saves.delete_all()
 	gs.new_game()
-	gs.data["settings"]["instant_text"] = true
+	root.get_node("Options").set_value("text_speed", 0.0)
 	gs.set_flag("p00_seen")
 	var scene: Node = load("res://scenes/exploration.tscn").instantiate()
 	root.add_child(scene)
@@ -788,12 +922,12 @@ func _test_saves(gs: Node, im: Node) -> void:
 
 	# Menu: System tab saves.
 	await _tap("menu")
-	for k in 3:
-		await _tap("move_right")
+	await _tap("move_up")   # the tabs wrap around to the last one
 	check(scene.menu.TABS[scene.menu.tab] == "System", "the menu has a System tab")
+	await _tap("confirm")   # step into the page
 	await _tap("confirm")
 	check(saves.has_save("1"), "Save to slot 1 from the menu")
-	await _tap("cancel")
+	await _tap("menu")
 	root.remove_child(scene)
 	scene.free()
 	saves.delete_all()
@@ -863,7 +997,7 @@ func _test_full_prologue(gs: Node, im: Node) -> void:
 	var saves: Node = root.get_node("Saves")
 	saves.delete_all()
 	gs.new_game()
-	gs.data["settings"]["instant_text"] = true
+	root.get_node("Options").set_value("text_speed", 0.0)
 	var scene: Node = load("res://scenes/exploration.tscn").instantiate()
 	scene.battle_auto_judge = "perfect"
 	scene.battle_speed = 20.0
@@ -1038,7 +1172,7 @@ func _test_chapter1_a(gs: Node, im: Node) -> void:
 
 	# Integration: the whole of part A.
 	gs.new_game()
-	gs.data["settings"]["instant_text"] = true
+	root.get_node("Options").set_value("text_speed", 0.0)
 	for f in ["prologue_completed", "chapter_01_unlocked", "lumi_joined"]:
 		gs.set_flag(f)
 	gs.add_member("lumi")
@@ -1182,7 +1316,7 @@ func _test_chapter1_b(gs: Node, im: Node) -> void:
 	var saves: Node = root.get_node("Saves")
 	saves.delete_all()
 	gs.new_game()
-	gs.data["settings"]["instant_text"] = true
+	root.get_node("Options").set_value("text_speed", 0.0)
 	for f in ["prologue_completed", "lumi_joined", "spirit_cyclone_learned", "ch01_started", "ch01_visibility_learned", "ch01_coin_jar_solved",
 			"ch01_kettle_tip_heard", "ch01_bus_boarded", "ch01_arrived_bandar_senja", "ch01_postcard_found"]:
 		gs.set_flag(f)
@@ -1379,7 +1513,7 @@ func _test_chapter1_c(gs: Node, im: Node) -> void:
 	var saves: Node = root.get_node("Saves")
 	saves.delete_all()
 	gs.new_game()
-	gs.data["settings"]["instant_text"] = true
+	root.get_node("Options").set_value("text_speed", 0.0)
 	for f in ["prologue_completed", "lumi_joined", "spirit_cyclone_learned", "ch01_started", "ch01_arrived_bandar_senja", "ch01_parcels_quest_started",
 			"ch01_parcels_returned", "ch01_moth_monarch_defeated", "ch01_guardian_bloom_learned", "ch01_tickets_obtained", "lantern_obtained"]:
 		gs.set_flag(f)
@@ -1561,7 +1695,7 @@ func _test_chapter2_a(gs: Node, im: Node) -> void:
 	var saves: Node = root.get_node("Saves")
 	saves.delete_all()
 	gs.new_game()
-	gs.data["settings"]["instant_text"] = true
+	root.get_node("Options").set_value("text_speed", 0.0)
 	for f in ["prologue_completed", "lumi_joined", "spirit_cyclone_learned", "ch01_guardian_bloom_learned", "ch01_gentle_float_unlocked",
 			"chapter_01_completed", "chapter_02_unlocked", "river_route_unlocked", "ch01_arrived_bandar_senja"]:
 		gs.set_flag(f)
@@ -1677,7 +1811,7 @@ func _test_chapter2_b(gs: Node, im: Node) -> void:
 	var saves: Node = root.get_node("Saves")
 	saves.delete_all()
 	gs.new_game()
-	gs.data["settings"]["instant_text"] = true
+	root.get_node("Options").set_value("text_speed", 0.0)
 	for f in ["prologue_completed", "lumi_joined", "spirit_cyclone_learned", "ch01_guardian_bloom_learned", "ch01_gentle_float_unlocked",
 			"chapter_01_completed", "chapter_02_unlocked", "ch02_started", "ch02_song_quest_started", "ch02_tide_call_learned", "ch02_mangrove_seen",
 			"pz201_mangrove_crossed", "ch02_verse_1", "ch02_village_seen", "ch02_verse_2", "ch02_ripple_learned"]:
@@ -1854,7 +1988,7 @@ func _test_chapter3(gs: Node, im: Node) -> void:
 	var saves: Node = root.get_node("Saves")
 	saves.delete_all()
 	gs.new_game()
-	gs.data["settings"]["instant_text"] = true
+	root.get_node("Options").set_value("text_speed", 0.0)
 	for f in ["prologue_completed", "lumi_joined", "spirit_cyclone_learned", "ch01_guardian_bloom_learned", "ch01_gentle_float_unlocked",
 			"chapter_01_completed", "chapter_02_unlocked", "ch02_started", "ch02_undertow_calmed", "ch02_ripple_learned", "chapter_02_completed", "chapter_03_unlocked"]:
 		gs.set_flag(f)
@@ -1991,7 +2125,7 @@ func _chapter_start(gs: Node, flags: Array, xp: int, map_id: String, spawn: Stri
 	var saves: Node = root.get_node("Saves")
 	saves.delete_all()
 	gs.new_game()
-	gs.data["settings"]["instant_text"] = true
+	root.get_node("Options").set_value("text_speed", 0.0)
 	for f in ["prologue_completed", "lumi_joined", "spirit_cyclone_learned", "ch01_guardian_bloom_learned", "ch01_gentle_float_unlocked", "ch02_ripple_learned"] + flags:
 		gs.set_flag(f)
 	gs.add_member("lumi")

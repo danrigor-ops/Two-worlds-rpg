@@ -9,60 +9,57 @@ signal event(name: String)   # story events the field handles (e.g. "prologue_en
 
 const CHARS_PER_SEC := 45.0
 const HISTORY_MAX := 50
+const LINES := 3
+const BOX := Rect2(8, 184, 464, 80)
 
 var history: Array[String] = []   # shown lines, newest last (for a future log screen)
 var panel: Panel
+var name_tag: Panel
 var name_label: Label
 var text_label: Label
-var arrow: Label
+var arrow: TextureRect
+var portrait: TextureRect        # framed head inside the box
 var portrait_frame: Panel
-var portrait: TextureRect
+var bust: TextureRect            # large picture standing behind the box
 var choice_panel: Panel
-var choice_labels: Array[Label] = []
+var choice_list: MenuList
 
 var _queue: Array = []
 var _on_done := Callable()
 var _choices: Array = []
-var _choice_index := 0
 var _typing := 0.0
 var _blink := 0.0
 
 
 func _ready() -> void:
 	layer = 10
-	panel = _panel(Vector2(4, 110), Vector2(232, 46))
+	bust = TextureRect.new()
+	bust.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bust)
+	panel = UI.panel("panel_dialogue", BOX)
 	add_child(panel)
-	portrait_frame = _panel(Vector2(4, 4), Vector2(30, 30))
-	panel.add_child(portrait_frame)
 	portrait = TextureRect.new()
-	portrait.position = Vector2(3, 3)
-	portrait.size = Vector2(24, 24)
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	portrait_frame.add_child(portrait)
-	name_label = Label.new()
-	name_label.add_theme_color_override("font_color", Assets.UI_GOLD)
-	panel.add_child(name_label)
-	text_label = Label.new()
-	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text_label.clip_text = true
+	portrait.position = Vector2(12, 8)
+	portrait.size = Vector2(64, 64)
+	panel.add_child(portrait)
+	portrait_frame = UI.panel("frame_portrait", Rect2(9, 5, 70, 70))
+	panel.add_child(portrait_frame)
+	name_tag = UI.panel("name_tag", Rect2(24, BOX.position.y - 17, 80, 24))
+	add_child(name_tag)
+	name_label = UI.label(Rect2(0, 1, 80, 20), "", Assets.UI_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	name_tag.add_child(name_label)
+	text_label = UI.wrapped(Rect2(20, 14, 420, 56))
 	panel.add_child(text_label)
-	arrow = Label.new()
-	arrow.text = "v"
-	arrow.position = Vector2(223, 33)
-	arrow.add_theme_color_override("font_color", Assets.UI_GOLD)
+	arrow = TextureRect.new()
+	arrow.texture = Assets.ui("arrow_next")
+	arrow.position = Vector2(BOX.size.x - 26, BOX.size.y - 19)
 	panel.add_child(arrow)
-	choice_panel = _panel(Vector2(108, 60), Vector2(124, 46))
+	choice_panel = UI.panel("panel_menu", Rect2(300, 100, 160, 60))
 	add_child(choice_panel)
+	choice_list = MenuList.new()
+	choice_panel.add_child(choice_list)
 	visible = false
 	choice_panel.visible = false
-
-
-func _panel(pos: Vector2, size: Vector2) -> Panel:
-	var p := Panel.new()
-	p.theme = Assets.ui_theme
-	p.position = pos
-	p.size = size
-	return p
 
 
 func is_open() -> bool:
@@ -136,57 +133,89 @@ func _apply(step: Dictionary) -> void:
 
 func _show_line(step: Dictionary) -> void:
 	var sp := Dialogue.speaker(step.get("speaker", "narrator"))
-	var tex := _portrait_for(sp)
-	portrait_frame.visible = tex != null
-	portrait.texture = tex
-	var left := 38.0 if tex else 6.0
-	name_label.text = sp.get("name", "")
-	name_label.position = Vector2(left, 1)
-	var has_name: bool = name_label.text != ""
-	text_label.position = Vector2(left, 12.0 if has_name else 4.0)
-	text_label.size = Vector2(226.0 - left, 32.0 if has_name else 40.0)
-	text_label.text = step["text"]
+	var who: String = sp.get("name", "")
+	_show_speaker(sp)
+	name_label.text = who
+	name_tag.visible = who != ""
+	name_tag.size.x = maxf(64.0, UI.text_width(who) + 30.0)
+	name_label.size.x = name_tag.size.x
+	var left := 90.0 if portrait.visible else 22.0
+	name_tag.position.x = BOX.position.x + left - 10.0
+	text_label.position = Vector2(left, 13)
+	text_label.size = Vector2(BOX.size.x - left - 24.0, 56)
+	var pages := split_pages(step["text"], text_label.size.x)
+	if pages.size() > 1:
+		var rest: Array = []
+		for p in pages.slice(1):
+			rest.append({"speaker": step.get("speaker", "narrator"), "text": p, "continued": true})
+		_queue = rest + _queue
+	text_label.text = pages[0]
 	text_label.visible_ratio = 0.0
 	_typing = 0.0
-	if GameState.setting("instant_text"):
+	if float(GameState.setting("text_speed")) <= 0.0:
 		text_label.visible_ratio = 1.0
-	history.append(("%s: " % name_label.text if has_name else "") + step["text"])
+	if step.get("continued", false):
+		return   # the log already has the whole line
+	history.append(("%s: " % who if who != "" else "") + step["text"])
 	if history.size() > HISTORY_MAX:
 		history.pop_front()
 
 
-func _portrait_for(sp: Dictionary) -> Texture2D:
+## Cuts a long line into boxfuls, after a full stop where there's a good one.
+static func split_pages(text: String, width: float) -> PackedStringArray:
+	var pages: PackedStringArray = []
+	var page := ""
+	for word in text.split(" "):
+		var longer := word if page == "" else page + " " + word
+		if page != "" and not _fits(longer, width):
+			var stop := maxi(page.rfind(". "), maxi(page.rfind("? "), page.rfind("! ")))
+			if stop > page.length() / 2:
+				pages.append(page.left(stop + 1))
+				longer = page.substr(stop + 2) + " " + word
+			else:
+				pages.append(page)
+				longer = word
+		page = longer
+	pages.append(page)
+	return pages
+
+
+static func _fits(text: String, width: float) -> bool:
+	var line := Assets.font.get_height(Assets.FONT_SIZE)
+	return Assets.font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, Assets.FONT_SIZE).y <= LINES * line + 1.0
+
+
+## A waist-up picture stands behind the box when there is one (heroes other
+## than Reno on the right, so a conversation has two sides). Everyone else
+## gets a framed head inside the box.
+func _show_speaker(sp: Dictionary) -> void:
 	var char_id: String = sp.get("character", "")
-	if char_id == "" or not Assets.manifest.get("characters", {}).has(char_id):
-		return null
-	# Placeholder portrait: the head of the overworld sprite's front frame.
-	var at := AtlasTexture.new()
-	at.atlas = Assets.texture(Assets.manifest["characters"][char_id])
-	at.region = Rect2(4, 0, 24, 24)
-	return at
+	var known: bool = Assets.manifest.get("characters", {}).has(char_id)
+	var big := Assets.bust(char_id) if known else null
+	bust.visible = big != null
+	if big:
+		bust.texture = big
+		bust.size = big.get_size()
+		var on_right := char_id != "reno"
+		bust.position = Vector2(UI.SCREEN.x - big.get_width() - 24 if on_right else 24.0, BOX.position.y + 6 - big.get_height())
+	portrait.visible = known and big == null
+	portrait_frame.visible = portrait.visible
+	if portrait.visible:
+		portrait.texture = Assets.portrait(char_id)
 
 
 func _show_choice(options: Array) -> void:
 	_choices = options
-	_choice_index = 0
-	for l in choice_labels:
-		l.queue_free()
-	choice_labels.clear()
-	choice_panel.size = Vector2(124, 8 + 12 * options.size())
-	choice_panel.position = Vector2(108, 108 - choice_panel.size.y)
-	for i in options.size():
-		var l := Label.new()
-		l.position = Vector2(4, 3 + i * 12)
-		choice_panel.add_child(l)
-		choice_labels.append(l)
+	var w := 0.0
+	for o: Dictionary in options:
+		w = maxf(w, UI.text_width(str(o["text"])))
+	w = minf(w + 62.0, 440.0)
+	var h := 20.0 * options.size() + 20.0
+	choice_panel.size = Vector2(w, h)
+	choice_panel.position = Vector2(468.0 - w, BOX.position.y - h - 4.0)
+	choice_list.setup(Rect2(26, 10, w - 38, h - 20), 20)
+	choice_list.set_rows(options.map(func(o: Dictionary) -> Dictionary: return {"text": str(o["text"])}))
 	choice_panel.visible = true
-	_refresh_choice()
-
-
-func _refresh_choice() -> void:
-	for i in choice_labels.size():
-		choice_labels[i].text = ("> " if i == _choice_index else "  ") + str(_choices[i]["text"])
-		choice_labels[i].add_theme_color_override("font_color", Assets.UI_GOLD if i == _choice_index else Assets.UI_TEXT)
 
 
 func _process(delta: float) -> void:
@@ -195,16 +224,14 @@ func _process(delta: float) -> void:
 	var mode := InputManager.Mode.DIALOGUE
 	if choice_panel.visible:
 		if InputManager.just_pressed("move_down", mode):
-			_choice_index = (_choice_index + 1) % _choices.size()
-			_refresh_choice()
+			choice_list.select((choice_list.index + 1) % _choices.size())
 		elif InputManager.just_pressed("move_up", mode):
-			_choice_index = (_choice_index - 1 + _choices.size()) % _choices.size()
-			_refresh_choice()
+			choice_list.select(posmod(choice_list.index - 1, _choices.size()))
 		elif InputManager.just_pressed("confirm", mode):
-			choose(_choice_index)
+			choose(choice_list.index)
 		return
 	if text_label.visible_ratio < 1.0:
-		_typing += delta * CHARS_PER_SEC
+		_typing += delta * CHARS_PER_SEC * float(GameState.setting("text_speed"))
 		text_label.visible_characters = int(_typing)
 		if text_label.visible_characters >= text_label.get_total_character_count():
 			text_label.visible_ratio = 1.0

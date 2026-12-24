@@ -14,7 +14,7 @@ func _ready() -> void:
 			push_error(e)
 		var label := Label.new()
 		label.position = Vector2(4, 4)
-		label.size = Vector2(232, 152)
+		label.size = Vector2(472, 262)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.text = "Content check failed:\n" + "\n".join(errors.slice(0, 8))
 		add_child(label)

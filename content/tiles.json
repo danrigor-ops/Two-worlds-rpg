@@ -190,7 +190,8 @@
    "solid": true,
    "color": "#3a2a4a",
    "accent": "#e8b84a",
-   "pattern": "gate"
+   "pattern": "gate",
+   "over_painting": true
   },
   "laterite": {
    "index": 27,
@@ -246,7 +247,8 @@
    "solid": true,
    "color": "#c8c0a8",
    "accent": "#e8b84a",
-   "pattern": "coins"
+   "pattern": "coins",
+   "over_painting": true
   },
   "bus": {
    "index": 35,
@@ -281,21 +283,24 @@
    "solid": true,
    "color": "#8a6a48",
    "accent": "#5a3e2b",
-   "pattern": "box"
+   "pattern": "box",
+   "over_painting": true
   },
   "lever": {
    "index": 40,
    "solid": true,
    "color": "#6b6b6b",
    "accent": "#c94f4f",
-   "pattern": "lever"
+   "pattern": "lever",
+   "over_painting": true
   },
   "lever_on": {
    "index": 41,
    "solid": true,
    "color": "#6b6b6b",
    "accent": "#6fbf4a",
-   "pattern": "lever_on"
+   "pattern": "lever_on",
+   "over_painting": true
   },
   "rail": {
    "index": 42,
@@ -323,7 +328,8 @@
    "solid": true,
    "color": "#d8d0b8",
    "accent": "#9a9078",
-   "pattern": "nest"
+   "pattern": "nest",
+   "over_painting": true
   },
   "roof": {
    "index": 46,
@@ -386,7 +392,8 @@
    "solid": false,
    "color": "#8a6a48",
    "accent": "#5a3e2b",
-   "pattern": "float_crate"
+   "pattern": "float_crate",
+   "over_painting": true
   },
   "pillar": {
    "index": 55,
@@ -442,7 +449,8 @@
    "solid": true,
    "color": "#1a1a2a",
    "accent": "#5a4a8a",
-   "pattern": "tree"
+   "pattern": "tree",
+   "over_painting": true
   },
   "estate_path": {
    "index": 63,
@@ -456,7 +464,8 @@
    "solid": true,
    "color": "#5a4a3a",
    "accent": "#3a2a1a",
-   "pattern": "roots"
+   "pattern": "roots",
+   "over_painting": true
   },
   "vine_bridge": {
    "index": 65,
@@ -470,7 +479,8 @@
    "solid": true,
    "color": "#5d9e4b",
    "accent": "#f2a0c8",
-   "pattern": "flowers"
+   "pattern": "flowers",
+   "over_painting": true
   },
   "mirror": {
    "index": 67,
@@ -491,7 +501,8 @@
    "solid": false,
    "color": "#8a6ad8",
    "accent": "#f4f8ff",
-   "pattern": "speckle"
+   "pattern": "speckle",
+   "over_painting": true
   },
   "carnival_floor": {
    "index": 70,
@@ -512,7 +523,8 @@
    "solid": true,
    "color": "#d8e0e8",
    "accent": "#f4f8ff",
-   "pattern": "speckle"
+   "pattern": "speckle",
+   "over_painting": true
   },
   "moss": {
    "index": 73,
@@ -533,7 +545,8 @@
    "solid": true,
    "color": "#5a5476",
    "accent": "#2a2050",
-   "pattern": "stone"
+   "pattern": "stone",
+   "over_painting": true
   },
   "rubble": {
    "index": 76,
@@ -589,14 +602,16 @@
    "solid": true,
    "color": "#6a5a8a",
    "accent": "#e8b84a",
-   "pattern": "gate"
+   "pattern": "gate",
+   "over_painting": true
   },
   "gate_open": {
    "index": 84,
    "solid": false,
    "color": "#3a3458",
    "accent": "#e8b84a",
-   "pattern": "checker"
+   "pattern": "checker",
+   "over_painting": true
   },
   "memory_page": {
    "index": 85,
@@ -624,21 +639,24 @@
    "solid": true,
    "color": "#3a3450",
    "accent": "#5a5476",
-   "pattern": "post"
+   "pattern": "post",
+   "over_painting": true
   },
   "lantern_lit": {
    "index": 89,
    "solid": true,
    "color": "#e8b84a",
    "accent": "#f4f8ff",
-   "pattern": "post"
+   "pattern": "post",
+   "over_painting": true
   },
   "silence_wall": {
    "index": 90,
    "solid": true,
    "color": "#2a2050",
    "accent": "#9fb0d8",
-   "pattern": "stone"
+   "pattern": "stone",
+   "over_painting": true
   },
   "crossing_floor": {
    "index": 91,

@@ -56,7 +56,7 @@ func default_state() -> Dictionary:
 		"flags": {},
 		"rewards_claimed": {},
 		"playtime_sec": 0.0,
-		"settings": {"diagonal_movement": true, "timing_window_scale": 1.0, "instant_text": false},
+		"settings": {},   # kept for older saves; options now live in Options
 	}
 	_normalize(d)   # content JSON gives floats; stats are whole numbers
 	return d
@@ -421,7 +421,7 @@ func add_playtime(delta: float) -> void:
 
 
 func setting(key: String) -> Variant:
-	return data["settings"].get(key)
+	return Options.value(key)
 
 
 # --- Serialization -----------------------------------------------------------
@@ -438,6 +438,8 @@ func load_from_dict(incoming: Dictionary) -> Array[String]:
 	if errors.is_empty():
 		_normalize(copy)
 		data = copy
+		Options.adopt_legacy(copy["settings"])
+		copy["settings"] = {}
 		for id: String in data["members"]:
 			apply_levels(id)   # older saves stored XP before levels existed
 		party_changed.emit()
