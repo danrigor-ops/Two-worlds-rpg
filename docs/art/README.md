@@ -16,6 +16,7 @@ The full-size pictures aren't kept in the repository, because the whole set woul
 | Files | Size | Notes |
 |---|---|---|
 | `characters/<id>.png` | 128x40 | Four 32x40 views: down, left, right, up |
+| `props/<id>.png` | 96x80 lorry, 96x96 Veil boat, 80x80 paper barge | One picture of something too big for a character frame |
 | `battle/<id>.png` | 96x96, bosses 160x160 | Heroes face left, enemies face right |
 | `busts/<id>.png` | 192x160 | Transparent, for dialogue |
 | `portraits/<id>.png` | 64x64 | Head cut from the dialogue picture, or from the front view of people who don't have one |

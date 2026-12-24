@@ -33,6 +33,8 @@ RAW, OUT = ROOT / "art_raw", ROOT / "assets"
 FRAME = (32, 40)          # one map frame; feet stand at FEET_Y
 FEET_Y = 38
 BATTLE, BOSS = 96, 160
+# Too big for a character frame. The small picture is still made, for when this one is missing.
+BIG_PROPS = {"lorry": (96, 80), "veil_boat": (96, 96), "paper_barge": (80, 80)}
 BUST, HEAD = (192, 160), 64
 SCREEN = (480, 270)
 TILE = ICON = 16
@@ -215,6 +217,9 @@ def convert(prompt, img, fix, bosses, aliases, busts):
         if group != "battle":
             left = art if group == "prop" else ImageOps.mirror(art)   # enemies are drawn facing right
             yield f"characters/{name}.png", frames([left, left, art, left], fix.get("scale", 1))
+        if group == "prop" and name in BIG_PROPS:
+            w, h = BIG_PROPS[name]
+            yield f"props/{name}.png", stand(fit(lift(art), w, h, colours=64), (w, h), h)
     elif group == "bust":
         art = trimmed(cut_out(img))
         yield f"busts/{name}.png", stand(fit(art, *BUST, colours=96), BUST, BUST[1])
