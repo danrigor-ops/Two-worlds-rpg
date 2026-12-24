@@ -153,6 +153,7 @@
    "character": "paper_barge",
    "x": 21,
    "y": 25,
+   "prop": { "shift": [-16, 60], "solid": [19, 25, 3, 1] },
    "facing": "up",
    "talk": [
     {
@@ -165,6 +166,7 @@
    "character": "lorry",
    "x": 30,
    "y": 16,
+   "prop": { "shift": [40, 0], "solid": [30, 15, 6, 2] },
    "facing": "left",
    "show_if_flag": "chapter_04_unlocked",
    "talk": [

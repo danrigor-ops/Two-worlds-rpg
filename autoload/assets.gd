@@ -187,6 +187,11 @@ func battle_sprite(char_id: String, side: String, boss: bool) -> Dictionary:
 		"scale": 3 if boss else 2, "flip": false}
 
 
+## One large picture of a vehicle or boat on the map, or null.
+func prop(char_id: String) -> Texture2D:
+	return find_art("props", art_id(char_id))
+
+
 ## A finished painting of a whole map, or null. It has to match the map's size
 ## exactly, or walls and doors wouldn't line up with the picture.
 func map_painting(map_id: String, pixels: Vector2i) -> Texture2D:

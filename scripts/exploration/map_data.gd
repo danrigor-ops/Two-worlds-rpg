@@ -225,6 +225,17 @@ func validate_self() -> Array[String]:
 		for t: Dictionary in npc.get("talk", []):
 			if not Dialogue.has_scene(t.get("scene", "")):
 				e.append(p + "npc '%s' uses missing scene '%s'" % [npc.get("id", "?"), t.get("scene", "")])
+		if npc.has("prop"):
+			var s: Array = npc["prop"]["solid"]
+			var area := Rect2i(int(s[0]), int(s[1]), int(s[2]), int(s[3]))
+			if not area.has_point(npc["cell"]):
+				e.append(p + "npc '%s' stands outside its own solid cells" % npc.get("id", "?"))
+			for other: String in spawns:
+				if area.has_point(spawns[other]["cell"]):
+					e.append(p + "spawn '%s' is inside npc '%s'" % [other, npc.get("id", "?")])
+			for door in doors:
+				if area.has_point(door["cell"]):
+					e.append(p + "door '%s' is blocked by npc '%s'" % [door["id"], npc.get("id", "?")])
 	for npc in npcs:
 		if npc.has("encounter"):
 			var enc: Dictionary = npc["encounter"]
