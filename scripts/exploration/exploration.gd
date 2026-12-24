@@ -2,6 +2,7 @@ extends Node2D
 ## Exploration mode: the map, the party, the camera, doors and interaction.
 
 const SPEED := 72.0
+const RUN_SPEED := 126.0
 const FADE_TIME := 0.25
 const INTERACT_REACH := 12.0
 const CAMERA_LIFT := Vector2(0, -16)
@@ -306,11 +307,12 @@ func _physics_process(_delta: float) -> void:
 	var dir := InputManager.move_vector(InputManager.Mode.EXPLORE)
 	if not GameState.setting("diagonal_movement") and dir != Vector2.ZERO:
 		dir = Vector2(signf(dir.x), 0) if absf(dir.x) > absf(dir.y) else Vector2(0, signf(dir.y))
-	if lead.walk(dir, SPEED):
+	var running := is_running()
+	if lead.walk(dir, RUN_SPEED if running else SPEED, running):
 		trail.record(lead.global_position)
 	var f := follower()
 	if f:
-		f.follow_to(trail.target())
+		f.follow_to(trail.target(), running)
 	camera.global_position = lead.global_position + CAMERA_LIFT
 
 	var cell := MapData.feet_to_cell(lead.global_position)
@@ -334,6 +336,11 @@ func _physics_process(_delta: float) -> void:
 		if npc["def"].has("encounter") and npc["node"].global_position.distance_to(lead.global_position) < 14.0:
 			start_encounter(npc)
 			return
+
+
+## Holding the run button runs. With "Always run" on, holding it walks.
+func is_running() -> bool:
+	return InputManager.held("run", InputManager.Mode.EXPLORE) != bool(GameState.setting("always_run"))
 
 
 func _process(delta: float) -> void:
