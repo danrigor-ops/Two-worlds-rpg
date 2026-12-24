@@ -12,12 +12,17 @@ Fixes for single pictures go in art_raw/fixes.json, for example:
 swap_sides: Gemini drew the left and right views the wrong way round.
 mirror: use only this side view ("left" or "right") and mirror it for the other.
 flip: the picture faces the wrong way.
+head: where the middle of the face is in a dialogue picture, from 0 (left) to 1, for the small portrait.
+Tile sheets take three more, by tile name:
+crop: the part of the cell to use, as left, top, right, bottom from 0 to 1. For objects drawn with ground around them.
+blend: melt the edges into each other, so a tile repeats without a grid. For open ground and water.
+skip: leave this tile out, so the game keeps its own.
 """
 import json
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW, OUT = ROOT / "art_raw", ROOT / "assets"
@@ -73,6 +78,11 @@ def trimmed(img, what="picture"):
     return img.crop(b)
 
 
+def flatten(rgb, colours):
+    """Cuts a small picture to a few colours, without losing small bright spots such as eyes and buckles."""
+    return rgb.quantize(colours, method=Image.Quantize.MAXCOVERAGE, kmeans=8, dither=Image.Dither.NONE).convert("RGB")
+
+
 def shrink(img, size, colours=32, outline=False):
     """Area-averaged resize with hard edges and a small palette, so it reads as pixel art."""
     size = (max(1, round(size[0])), max(1, round(size[1])))
@@ -80,7 +90,7 @@ def shrink(img, size, colours=32, outline=False):
     alpha = small.getchannel("A").point(lambda v: 255 if v >= 110 else 0)
     rgb = small.convert("RGB")
     if colours:
-        rgb = rgb.quantize(colours, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+        rgb = flatten(rgb, colours)
     rgb.putalpha(alpha)
     clean = Image.new("RGBA", size, (0, 0, 0, 0))
     clean.paste(rgb, (0, 0), alpha)
@@ -101,6 +111,14 @@ def fit(img, w, h, **kw):
     return shrink(img, (img.width * k, img.height * k), **kw)
 
 
+def lift(img, by=1.18):
+    """Brightens a picture that shrinks a lot: thin dark outlines blend into it and make it murky."""
+    alpha = img.getchannel("A")
+    rgb = ImageEnhance.Color(img.convert("RGB").point([round(255 * (v / 255) ** (1 / by)) for v in range(256)] * 3)).enhance(1.12)
+    rgb.putalpha(alpha)
+    return rgb
+
+
 def stand(img, canvas, feet):
     out = Image.new("RGBA", canvas, (0, 0, 0, 0))
     out.paste(img, ((canvas[0] - img.width) // 2, feet - img.height), img)
@@ -116,12 +134,38 @@ def cover(img, size):
     return ImageOps.fit(img.convert("RGB"), size, Image.Resampling.BOX)
 
 
+def unframed(img):
+    """Takes a symbol out of the framed navy box Gemini sometimes draws round it."""
+    a = img.getchannel("A").point(lambda v: 255 if v > 200 else 0)
+    if a.histogram()[255] < 0.85 * img.width * img.height:
+        return img                        # no box, just the symbol
+    x, y = round(img.width * 0.14), round(img.height * 0.14)
+    inner = img.crop((x, y, img.width - x, img.height - y)).convert("RGB")
+    back = inner.getpixel((2, 2))
+    r, g, b = ImageChops.difference(inner, Image.new("RGB", inner.size, back)).split()
+    diff = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    inner.putalpha(diff.point(lambda v: 0 if v < 28 else min(255, (v - 28) * 5)))
+    return trimmed(inner)
+
+
+def seamless(img, by=0.2):
+    """Fades the right and bottom edges into the left and top ones, so copies join without a line."""
+    for turn in (Image.Transpose.TRANSPOSE, Image.Transpose.TRANSPOSE):     # across, then down
+        n = round(img.width * by)
+        keep = img.width - n
+        out = img.crop((0, 0, keep, img.height))
+        fade = Image.linear_gradient("L").transpose(Image.Transpose.ROTATE_90).resize((n, img.height))
+        out.paste(Image.composite(img.crop((0, 0, n, img.height)), img.crop((keep, 0, img.width, img.height)), fade), (0, 0))
+        img = out.transpose(turn)
+    return img
+
+
 def frames(views):
     """Four views (down, left, right, up) at one shared scale, in a row."""
     k = min((FRAME[0] - 2) / max(v.width for v in views), (FEET_Y - 2) / max(v.height for v in views))
     sheet = Image.new("RGBA", (FRAME[0] * 4, FRAME[1]), (0, 0, 0, 0))
     for i, v in enumerate(views):
-        sheet.paste(stand(shrink(v, (v.width * k, v.height * k), colours=24, outline=True), FRAME, FEET_Y), (i * FRAME[0], 0))
+        sheet.paste(stand(shrink(lift(v), (v.width * k, v.height * k), colours=40, outline=True), FRAME, FEET_Y), (i * FRAME[0], 0))
     return sheet
 
 
@@ -144,21 +188,21 @@ def convert(prompt, img, fix, bosses, aliases):
         art = trimmed(cut_out(img))
         if group != "prop":
             n = BOSS if name in bosses else BATTLE
-            yield f"battle/{name}.png", stand(fit(art, n, n, colours=48), (n, n), n)
+            yield f"battle/{name}.png", stand(fit(art, n, n, colours=80), (n, n), n)
         if group != "battle":
             left = art if group == "prop" else ImageOps.mirror(art)   # enemies are drawn facing right
             yield f"characters/{name}.png", frames([left, left, art, left])
     elif group == "bust":
         art = trimmed(cut_out(img))
-        yield f"busts/{name}.png", stand(fit(art, *BUST, colours=64), BUST, BUST[1])
+        yield f"busts/{name}.png", stand(fit(art, *BUST, colours=96), BUST, BUST[1])
         side = round(art.height * 0.62)
         top = art.crop((0, 0, art.width, round(art.height * 0.4)))
         b = box(top)
-        mid = (b[0] + b[2]) // 2
+        mid = round(fix["head"] * art.width) if "head" in fix else (b[0] + b[2]) // 2
         head = Image.new("RGBA", (side, side), HEAD_BACK + (255,))
         crop = art.crop((mid - side // 2, 0, mid - side // 2 + side, side))
         head.alpha_composite(crop)
-        yield f"portraits/{name}.png", head.convert("RGB").resize((HEAD, HEAD), Image.Resampling.BOX).quantize(48, dither=Image.Dither.NONE).convert("RGB")
+        yield f"portraits/{name}.png", head.convert("RGB").resize((HEAD, HEAD), Image.Resampling.BOX)
     elif group in ("backdrop", "scene"):
         yield f"{group}s/{name}.png", cover(img, SCREEN)
     elif group == "map":
@@ -172,21 +216,26 @@ def convert(prompt, img, fix, bosses, aliases):
     elif group == "tiles":
         names = prompt["names"]
         for n, c in zip(names, cells(img.convert("RGB"), 4, len(names) // 4)):
-            m = round(c.width * 0.02)     # drops a sliver of any neighbour
-            tile = c.crop((m, m, c.width - m, c.height - m)).resize((TILE, TILE), Image.Resampling.BOX)
+            if n in fix.get("skip", []):
+                continue
+            x0, y0, x1, y1 = fix.get("crop", {}).get(n, (0.02, 0.02, 0.98, 0.98))     # drops a sliver of any neighbour
+            tile = c.crop((round(x0 * c.width), round(y0 * c.height), round(x1 * c.width), round(y1 * c.height)))
+            if n in fix.get("blend", []):
+                tile = seamless(tile)
+            tile = tile.resize((TILE, TILE), Image.Resampling.BOX)
             for out in [n] + [a for a, src in aliases["tiles"].items() if src == n]:
                 yield f"tiles/{out}.png", tile
     elif group == "icons":
         for n, c in zip(prompt["names"], cells(cut_out(img), 4, 3)):
-            icon = fit(trimmed(c, n), ICON, ICON, colours=16, outline=True)
+            icon = fit(trimmed(c, n), ICON, ICON, colours=24, outline=True)
             icon = stand(icon, (ICON, ICON), ICON - (ICON - icon.height) // 2)
             for out in [n] + [a for a, src in aliases["icons"].items() if src == n]:
                 yield f"icons/{out}.png", icon
     elif group == "ui":                  # call-out words in four rows, or a 4 by 3 sheet of icons
         words = len(prompt["names"]) == 4
         for n, c in zip(prompt["names"], cells(cut_out(img), *((1, 4) if words else (4, 3)))):
-            art = trimmed(c, n)
-            icon = fit(art, *WORD) if words else fit(art, ICON, ICON, colours=16)
+            art = trimmed(c, n) if words else unframed(trimmed(c, n))
+            icon = fit(art, *WORD) if words else fit(art, ICON, ICON, colours=24)
             yield f"ui/{n}.png", icon if words else stand(icon, (ICON, ICON), ICON - (ICON - icon.height) // 2)
 
 

@@ -7,7 +7,9 @@ The prompts are in ten phases, in the order to make them. Phase 10 is on hold. `
 1. Pick a prompt from `GEMINI_PROMPTS.md`. Attach the pictures it lists. `portrait_*.png` files come from the UI kit, and `plan_*.png` files are in `plans/`.
 2. Save the result in full size under the name shown, in `art_raw/`. Use a transparent background or flat magenta.
 3. Run `python3 tools/import_art.py` (needs `pip install pillow`). It cuts out, slices, shrinks and writes the game files to `assets/`. Add `--preview sheet.png` to see them together. Problems are listed at the end.
-4. Put corrections for a single picture, such as swapped side views, in `art_raw/fixes.json`. The options are at the top of the script.
+4. Put corrections for a single picture, such as swapped side views or a tile that needs cropping, in `art_raw/fixes.json`. The options are at the top of the script.
+
+The full-size pictures aren't kept in the repository, because the whole set would be several hundred megabytes. They are in the project files under `art/raw/`.
 
 ## Files the import script writes
 

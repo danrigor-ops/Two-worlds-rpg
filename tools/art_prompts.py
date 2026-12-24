@@ -397,8 +397,10 @@ for pid, title, part, cells in TILES:
     add(pid, "Map tiles", title, part,
         f"A sheet of {len(cells)} map tiles for a top-down pixel RPG: {shape} cut exactly into {rows} rows of 4 equal square cells.\n{listing}",
         "Layout: every cell is one complete square tile seen from above, filled right to its edges. No gaps, no grid lines, "
-        "no frames and no labels between cells. Ground, water, wall and floor tiles must repeat without a visible seam. Objects "
-        "sit centred on the ground described. Each tile must still read when shrunk to 16 by 16 pixels, so use very few, very large shapes. "
+        "no frames and no labels between cells. Ground, water, wall and floor cells are one even texture from edge to edge: the same "
+        "brightness at the edges as in the middle, with no darker border, no tufts, plants or banks round the sides, and nothing "
+        "that stands out, because each one repeats hundreds of times side by side. Objects fill their cell almost to its edges, "
+        "with only a sliver of ground showing. Each tile must still read when shrunk to 16 by 16 pixels, so use very few, very large shapes. "
         "All tiles share the same light, scale and palette.", clear=False,
         out=f"{len(cells) + (1 if pid == 'tiles_5' else 0)} files in assets/tiles/", names=[c[0] for c in cells],
         note="Count the cells before you save it. If one is missing or out of order, ask for it again.")
