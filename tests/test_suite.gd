@@ -380,6 +380,46 @@ func _test_exploration(gs: Node, im: Node) -> void:
 	var gap: float = scene.leader().global_position.distance_to(scene.follower().global_position)
 	check(gap <= 20.0, "Lumi keeps up with Reno (gap %.1f px)" % gap)
 
+	# Running is faster, Lumi still keeps up, and the pictures step.
+	var before_run: Dictionary = gs.data.duplicate(true)
+	lead = scene.leader()
+	var home := lead.global_position
+	var ground := {}
+	for gait: String in ["walk", "run"]:
+		scene.trail.reset(home)
+		lead.place_at(home, "right")
+		if gait == "run":
+			Input.action_press("run")
+		var frames := {}
+		Input.action_press("move_right")
+		for i in 40:
+			await tree.physics_frame
+			await tree.process_frame
+			frames[lead.sprite.region_rect.position.y] = true
+		ground[gait] = lead.global_position.x - home.x
+		check(lead.sprite.texture == root.get_node("Assets").gait("reno", gait), "Reno uses the %s pictures" % gait)
+		check(frames.size() == 8, "all eight %s steps are shown (%d)" % [gait, frames.size()])
+		gap = lead.global_position.distance_to(scene.follower().global_position)
+		check(gap <= 21.0, "Lumi keeps up at a %s (gap %.1f px)" % [gait, gap])
+		Input.action_release("move_right")
+		Input.action_release("run")
+		await _wait(15)
+		check(lead.sprite.texture == root.get_node("Assets").texture("reno_overworld"), "Reno stands still after the %s" % gait)
+	check(ground["run"] > ground["walk"] * 1.5, "running covers more ground (%.0f px against %.0f px)" % [ground["run"], ground["walk"]])
+	var opts: Node = root.get_node("Options")
+	opts.set_value("always_run", true)
+	check(scene.is_running(), "Always run needs no button")
+	Input.action_press("run")
+	check(not scene.is_running(), "with Always run on, the button walks")
+	im.push_mode(im.Mode.DIALOGUE)
+	check(not im.held("run", im.Mode.EXPLORE), "the run button does nothing during dialogue")
+	im.pop_mode(im.Mode.DIALOGUE)
+	Input.action_release("run")
+	opts.set_value("always_run", false)
+	gs.data = before_run
+	scene.trail.reset(home)
+	lead.place_at(home, "left")
+
 	# Swap.
 	var reno_pos: Vector2 = scene.leader().global_position
 	await _tap("swap")

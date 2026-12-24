@@ -25,6 +25,7 @@ The interface, logo, world map and the Prologue's characters, battles and title 
 | Confirm / talk | Z, Enter, Space | A | A |
 | Cancel | X, Backspace | B | B |
 | Menu (Party, Items, Equipment, Skills, Journal, Map, System) | Esc or M | Start | M |
+| Run (hold) | Shift | X or right shoulder | R |
 | Swap Reno and Lumi | C or Tab | Y | S |
 | Show the touch pad on desktop | F2 | | |
 
@@ -217,7 +218,7 @@ Each round, everyone acts once, fastest first. Commands are Attack, Skill (costs
 
 ## Options
 
-Open **Settings** on the title screen, **System > Options** in the menu, or press Esc while choosing a command in battle. There are settings for music and sound effect volume, text speed, battle speed, wider or automatic timing, screen shake, flashes, controller rumble, the minimap, diagonal movement, fullscreen and window size. They are saved per device, not per save file.
+Open **Settings** on the title screen, **System > Options** in the menu, or press Esc while choosing a command in battle. There are settings for music and sound effect volume, text speed, battle speed, wider or automatic timing, screen shake, flashes, controller rumble, the minimap, always running, diagonal movement, fullscreen and window size. They are saved per device, not per save file.
 
 ## Run the tests
 
@@ -260,6 +261,7 @@ Save a PNG under the right name and the game uses it the next time it runs. Ther
 | File | Size | What it is |
 |---|---|---|
 | `assets/characters/<id>.png` | 128x40 | Four 32x40 frames: down, left, right, up, feet near the bottom. 128x160 adds walking steps, one row per step. |
+| `assets/characters/<id>_walk.png`, `<id>_run.png` | 128 x 40 per step | A hero's moving steps, one row per step. `python3 tools/walk_frames.py` draws them for Reno and Lumi from their standing pictures; run it again after replacing `reno.png` or `lumi.png`. |
 | `assets/battle/<id>.png` | 96x96, bosses 160x160 | One pose, feet at the bottom centre. Heroes face left, enemies face right. |
 | `assets/portraits/<id>.png` | 64x64 | Head for party cards and small dialogue pictures. |
 | `assets/busts/<id>.png` | up to 192x160 | Transparent waist-up picture for dialogue. |

@@ -28,6 +28,8 @@ const DEFS := [
 		"help": "Vibrates a connected controller on hits."},
 	{"key": "minimap", "name": "Minimap", "values": [false, true], "labels": ["Off", "On"], "default": true,
 		"help": "Shows a small map in the corner while exploring."},
+	{"key": "always_run", "name": "Always run", "values": [false, true], "labels": ["Off", "On"], "default": false,
+		"help": "On: you run, and holding the run button walks instead."},
 	{"key": "diagonal_movement", "name": "Diagonal moves", "values": [false, true], "labels": ["Off", "On"], "default": true,
 		"help": "Off keeps movement to four directions."},
 	{"key": "fullscreen", "name": "Fullscreen", "values": [false, true], "labels": ["Off", "On"], "default": false, "desktop": true,
