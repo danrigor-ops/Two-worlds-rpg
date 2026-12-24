@@ -326,6 +326,48 @@ func _paint_tile(img: Image, ox: int, def: Dictionary) -> void:
 			img.set_pixel(ox + 6, 2, acc)
 			img.set_pixel(ox + 11, 7, acc)
 			img.set_pixel(ox + 3, 12, acc)
+		"thatch":
+			for y in [0, 4, 8, 12]:
+				_rect(img, ox, y + 3, TILE, 1, acc)
+				for x in range((y / 2) % 4, TILE, 4):
+					_rect(img, ox + x, y, 1, 3, base.lightened(0.18) if x % 8 < 4 else acc.lightened(0.15))
+		"cottage":
+			for x in [0, 5, 10, 15]:
+				_rect(img, ox + x, 0, 1, TILE, acc)
+			_rect(img, ox, 0, TILE, 2, acc.darkened(0.3))
+			_rect(img, ox + 4, 5, 8, 7, acc.darkened(0.3))
+			_rect(img, ox + 5, 6, 6, 5, Color("#f7d774"))
+			_rect(img, ox + 7, 6, 1, 5, acc)
+		"cobble":
+			for y in [3, 7, 11, 15]:
+				_rect(img, ox, y, TILE, 1, acc)
+			for joint: Vector2i in [Vector2i(3, 0), Vector2i(10, 0), Vector2i(7, 4), Vector2i(14, 4), Vector2i(1, 8), Vector2i(9, 8), Vector2i(5, 12), Vector2i(12, 12)]:
+				_rect(img, ox + joint.x, joint.y, 1, 3, acc)
+				_rect(img, ox + joint.x + 1, joint.y, 1, 1, base.lightened(0.25))
+		"bark":
+			for x in [1, 5, 8, 12]:
+				_rect(img, ox + x, 0, 1, TILE, acc)
+			_rect(img, ox + 3, 2, 1, 8, base.lightened(0.2))
+			_rect(img, ox + 10, 6, 1, 9, base.lightened(0.2))
+			_rect(img, ox + 6, 11, 2, 3, acc)
+		"canopy":
+			for leaf: Vector2i in [Vector2i(0, 1), Vector2i(8, 0), Vector2i(4, 6), Vector2i(12, 7), Vector2i(1, 11), Vector2i(9, 12)]:
+				_rect(img, ox + leaf.x, leaf.y + 3, 4, 1, acc)
+				_rect(img, ox + leaf.x, leaf.y, 4, 3, base.lightened(0.12))
+				_rect(img, ox + leaf.x, leaf.y, 2, 1, base.lightened(0.35))
+		"great_root":
+			_rect(img, ox, 0, TILE, TILE, Color("#5d9e4b"))
+			_rect(img, ox + 1, 0, 14, 9, base)
+			_rect(img, ox, 5, 5, 8, base)
+			_rect(img, ox + 11, 5, 5, 8, base)
+			_rect(img, ox + 6, 9, 4, 4, acc)
+			for x in [2, 8, 13]:
+				_rect(img, ox + x, 0, 1, 9, acc)
+		"awning":
+			for x in [2, 10]:
+				_rect(img, ox + x, 0, 4, 14, acc)
+			_rect(img, ox, 0, TILE, 1, base.lightened(0.3))
+			_rect(img, ox, 14, TILE, 2, base.darkened(0.45))
 		"brick":
 			for y in [0, 4, 8, 12]:
 				_rect(img, ox, y, TILE, 1, acc)
