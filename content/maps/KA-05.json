@@ -1,7 +1,7 @@
 {
  "id": "KA-05",
  "name": "Elder's Hollow",
- "status": "PLACEHOLDER geometry, not the painted map",
+ "status": "Painted by Dennis. Blocked cells follow the painting, so change both together",
  "width": 24,
  "height": 20,
  "legend": {
@@ -16,23 +16,23 @@
  "rows": [
   "TTTTTTTTTTTTTTTTTTTTTTTT",
   "TTTTTTTTTTTTTTTTTTTTTTTT",
-  "TT......rrrrrrrr......TT",
-  "TT......rrrrrrrr......TT",
-  "TT..T...rrrrrrrr...T..TT",
-  "TT......rrrrrrrr......TT",
-  "TT......rrrrrrrr......TT",
-  "TT.........==.........TT",
-  "TT...T.f...==...f.....TT",
-  "TT......========....T.TT",
-  "TT......========......TT",
-  "TT......========..f...TT",
-  "TT.~~~~....==.........TT",
-  "TT.~~~~....==.........TT",
-  "TT.~~~~..f.==.....T...TT",
-  "TT.~~~~....==..f......TT",
-  "TT.........==.........TT",
-  "TT.f.......==.........TT",
-  "TTTTTTTTTTTETTTTTTTTTTTT",
+  "TTTTTTTTrrrrrrrrTTTTTTTT",
+  "TTTTTTTTrrrrrrrrTTTTTTTT",
+  "TTTTTTTrrrrrrrrrrTTTTTTT",
+  "TTTTTTrrrrrrrrrrrTTTTTTT",
+  "TT..T.rrrrr==rrrrr.T..TT",
+  "TTT.....rrr==rrr......TT",
+  "TTT.TTTf...==...f.....TT",
+  "TTT.TTT.========...TTTTT",
+  "TTT..T..========...TTTTT",
+  "TTTT....========..f.TTTT",
+  "TTT~~~~....==........TTT",
+  "TTT~~~~~...==........TTT",
+  "TTT~~~~~.f.==....TTT.TTT",
+  "TTT~~~~....==..f.TTT.TTT",
+  "TTT........==.....TTTTTT",
+  "TTTTTTTTT..==..TTTTTTTTT",
+  "TTTTTTTTTTTEETTTTTTTTTTT",
   "TTTTTTTTTTTTTTTTTTTTTTTT"
  ],
  "spawns": {
@@ -51,6 +51,13 @@
   {
    "id": "exit_to_square",
    "x": 11,
+   "y": 18,
+   "to_map": "KA-01",
+   "to_spawn": "from_hollow"
+  },
+  {
+   "id": "exit_to_square_2",
+   "x": 12,
    "y": 18,
    "to_map": "KA-01",
    "to_spawn": "from_hollow"

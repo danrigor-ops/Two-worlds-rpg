@@ -1,7 +1,7 @@
 {
  "id": "KA-02",
  "name": "Reno's Home",
- "status": "PLACEHOLDER geometry, not the painted map",
+ "status": "Painted by Dennis. Blocked cells follow the painting, so change both together",
  "width": 20,
  "height": 15,
  "legend": {
@@ -15,23 +15,23 @@
  "rows": [
   "####################",
   "####################",
-  "#_bb____________tt_#",
-  "#_bb_______________#",
-  "#_bb_________ttt___#",
+  "##bbb###########tt##",
+  "##bbb___#_______tt##",
+  "#_bbb________ttt___#",
+  "#_bbb_______ttttt__#",
   "#____________ttt___#",
   "#__________________#",
-  "#__________________#",
   "#______uuuuuu______#",
   "#______uuuuuu______#",
   "#______uuuuuu______#",
   "#______uuuuuu______#",
   "#__________________#",
-  "#__________________#",
-  "##########D#########"
+  "###______________###",
+  "#########DD#########"
  ],
  "spawns": {
   "start": {
-   "x": 4,
+   "x": 5,
    "y": 4,
    "facing": "down"
   },
@@ -45,6 +45,13 @@
   {
    "id": "door_to_square",
    "x": 10,
+   "y": 14,
+   "to_map": "KA-01",
+   "to_spawn": "from_home"
+  },
+  {
+   "id": "door_to_square_2",
+   "x": 9,
    "y": 14,
    "to_map": "KA-01",
    "to_spawn": "from_home"

@@ -21,9 +21,48 @@
    "gate": [0.05, 0.02, 0.95, 0.98]
   }
  },
+ "bust_elias": {"head": [0.5, 0.11, 0.6]},
  "bust_bobo": {"head": 0.6},
  "bust_old_kettle": {"head": [0.44, 0.38, 0.62]},
  "bust_clockkeeper": {"head": [0.52, 0.2, 0.78]},
  "prop_postcard_marker": {"scale": 0.5},
- "prop_slip_marker": {"scale": 0.55}
+ "prop_slip_marker": {"scale": 0.55},
+ "prop_lost_thing": {"scale": 0.65},
+ "tiles_3": {
+  "skip": [],
+  "blend": ["platform"],
+  "crop": {
+   "counter": [0.02, 0.2, 0.98, 0.86],
+   "desk": [0.03, 0.13, 0.97, 0.96],
+   "goods_crate": [0.1, 0.08, 0.9, 0.94],
+   "lever": [0.16, 0.12, 0.84, 0.84],
+   "lever_on": [0.16, 0.12, 0.84, 0.84],
+   "signboard": [0.06, 0.3, 0.94, 0.9],
+   "nest": [0.08, 0.1, 0.92, 0.92],
+   "bus_seat": [0.03, 0.12, 0.97, 0.94],
+   "trunk": [0.06, 0.16, 0.94, 0.88],
+   "platform": [0.02, 0.3, 0.98, 0.98],
+   "coins": [0.12, 0.12, 0.88, 0.88],
+   "bus": [0.02, 0.02, 0.82, 0.95],
+   "tile_floor": [0, 0, 0.5, 0.5]
+  }
+ },
+ "tiles_4": {
+  "skip": ["tide_post"],
+  "blend": ["mud", "riverbed", "deep", "veil_sky", "lantern_street"],
+  "crop": {
+   "halt": [0.24, 0.25, 0.745, 0.745],
+   "roof": [0.02, 0.05, 0.98, 0.93],
+   "bell_floor": [0.02, 0.02, 0.98, 0.98],
+   "mast": [0.02, 0.02, 0.98, 0.98],
+   "photo": [0.08, 0.16, 0.92, 0.84],
+   "crate_float": [0.12, 0.12, 0.88, 0.92],
+   "pillar": [0.14, 0.1, 0.86, 0.9],
+   "log": [0.05, 0.1, 0.95, 0.8],
+   "spill": [0.2, 0.2, 0.8, 0.8],
+   "lantern_street": [0.22, 0.24, 0.78, 0.76],
+   "veil_sky": [0.03, 0.1, 0.97, 0.9]
+  },
+  "even": ["halt", "lantern_street", "riverbed", "veil_sky", "deep", "spill", "mud"]
+ }
 }

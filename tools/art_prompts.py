@@ -527,7 +527,9 @@ MAP_LAYOUT = (
     "Layout: one complete game map seen from above at a slight angle, like the village in the attached mockup, in a {shape} image "
     "with exactly the same framing as the attached floor plan.{bands} The plan is exact: every wall, path, door, tree, building, "
     "stretch of water and open space stays in the same place and at the same size, right to the edges. Paint over the plain blocks to turn them into "
-    "one beautiful, continuous place. Open ground on the plan stays open and clearly walkable, and blocked areas "
+    "one beautiful, continuous place. Open ground on the plan stays open and clearly walkable. Extra plants and details belong on the "
+    "blocked areas, along the outer edge and against walls. A few may stand on wide open grass, but never on a path, in front of a door "
+    "or in a narrow gap. Paths keep their full width all the way to the edge of the picture. Blocked areas "
     "look clearly blocked. No people, creatures, menus, arrows or grid lines."
 )
 for mid, desc in MAPS.items():

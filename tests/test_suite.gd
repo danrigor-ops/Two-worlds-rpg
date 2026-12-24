@@ -320,15 +320,15 @@ func _test_exploration(gs: Node, im: Node) -> void:
 	check(gs.get_flag("p00_seen") and gs.has_key_item("item_railway_token"), "P00 sets its flag and gives the railway token")
 	check("Reno: ...After breakfast." in scene.dialogue.history, "P00 lines come from the dialogue file")
 	var lead: Node2D = scene.leader()
-	check(MapData.feet_to_cell(lead.global_position) == Vector2i(4, 4), "Reno starts at the start spawn")
+	check(MapData.feet_to_cell(lead.global_position) == Vector2i(5, 4), "Reno starts at the start spawn")
 
 	# Walk into the bed on the left and the wall above: collision must stop him.
 	await _press_for("move_left", 60)
 	var cell := MapData.feet_to_cell(lead.global_position)
-	check(cell == Vector2i(4, 4), "the bed stops Reno (ended on %s)" % cell)
+	check(cell == Vector2i(5, 4), "the bed stops Reno (ended on %s)" % cell)
 	await _press_for("move_up", 90)
 	cell = MapData.feet_to_cell(lead.global_position)
-	check(cell == Vector2i(4, 2), "the wall stops Reno (ended on %s)" % cell)
+	check(cell == Vector2i(5, 3), "the wall stops Reno (ended on %s)" % cell)
 
 	# Use the door: go to the tile above it and walk down.
 	lead.place_at(MapData.cell_to_feet(Vector2i(10, 13)), "down")
@@ -595,9 +595,9 @@ func _test_art(assets: Node) -> void:
 	await _wait(2)
 	check(painted.painting.texture != null and painted.tilemap.get_cell_source_id(Vector2i(3, 4)) == -1, "a painted map is drawn instead of its tiles")
 	await _press_for("move_left", 60)
-	check(MapData.feet_to_cell(painted.leader().global_position) == Vector2i(4, 4), "the bed still stops Reno on a painted map")
+	check(MapData.feet_to_cell(painted.leader().global_position) == Vector2i(5, 4), "the bed still stops Reno on a painted map")
 	await _press_for("move_up", 90)
-	check(MapData.feet_to_cell(painted.leader().global_position) == Vector2i(4, 2), "walls still stop Reno on a painted map")
+	check(MapData.feet_to_cell(painted.leader().global_position) == Vector2i(5, 3), "walls still stop Reno on a painted map")
 	await _wait(5)
 	var redraws := [0]
 	painted.minimap.draw.connect(func() -> void: redraws[0] += 1)
