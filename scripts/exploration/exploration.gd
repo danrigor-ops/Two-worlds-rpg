@@ -11,6 +11,7 @@ const LEAP_TIME := 0.4
 
 var map: MapData
 var tilemap: TileMapLayer
+var painted_walls: TileMapLayer   # never drawn: keeps tiles under a painting solid
 var actors: Node2D
 var camera: Camera2D
 var dialogue: DialogueBox
@@ -49,6 +50,11 @@ func _ready() -> void:
 	tilemap.name = "Ground"
 	tilemap.tile_set = Assets.tileset()
 	add_child(tilemap)
+	painted_walls = TileMapLayer.new()
+	painted_walls.name = "PaintedWalls"
+	painted_walls.tile_set = tilemap.tile_set
+	painted_walls.visible = false
+	add_child(painted_walls)
 	actors = Node2D.new()
 	actors.name = "Actors"
 	actors.y_sort_enabled = true
@@ -137,6 +143,7 @@ func load_map(map_id: String, spawn_name: String = "") -> void:
 	_apply_tint()
 	painting.texture = Assets.map_painting(map_id, map.pixel_size())
 	tilemap.clear()
+	painted_walls.clear()
 	for y in map.height:
 		for x in map.width:
 			_paint_cell(Vector2i(x, y))
@@ -223,10 +230,10 @@ func _paint_cell(cell: Vector2i) -> void:
 	var idx := Assets.tile_index(name)
 	var covered: bool = painting.texture != null and name == map.base_tile_name(cell) \
 			and not map.movables.has(cell) and not MapData.tile_defs().get(name, {}).get("over_painting", false)
-	if idx >= 0 and not covered:
-		tilemap.set_cell(cell, 0, Vector2i(idx, 0))
-	else:
-		tilemap.erase_cell(cell)
+	tilemap.erase_cell(cell)
+	painted_walls.erase_cell(cell)
+	if idx >= 0:
+		(painted_walls if covered else tilemap).set_cell(cell, 0, Vector2i(idx, 0))
 
 
 ## A cell that changed during play: the minimap follows.

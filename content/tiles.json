@@ -671,6 +671,62 @@
    "color": "#b8a888",
    "accent": "#e8d8b0",
    "pattern": "planks"
+  },
+  "thatch": {
+   "index": 93,
+   "solid": true,
+   "color": "#c8923e",
+   "accent": "#8f5f26",
+   "pattern": "thatch"
+  },
+  "house_door": {
+   "index": 94,
+   "solid": true,
+   "color": "#8a5230",
+   "accent": "#f2c45c",
+   "pattern": "door"
+  },
+  "cobble": {
+   "index": 95,
+   "solid": false,
+   "color": "#c9b48c",
+   "accent": "#a8946e",
+   "pattern": "cobble"
+  },
+  "cottage": {
+   "index": 96,
+   "solid": true,
+   "color": "#a0623c",
+   "accent": "#7a4528",
+   "pattern": "cottage"
+  },
+  "great_bark": {
+   "index": 97,
+   "solid": true,
+   "color": "#7d5433",
+   "accent": "#553621",
+   "pattern": "bark"
+  },
+  "great_canopy": {
+   "index": 98,
+   "solid": true,
+   "color": "#3f8a3c",
+   "accent": "#28612f",
+   "pattern": "canopy"
+  },
+  "awning": {
+   "index": 99,
+   "solid": true,
+   "color": "#d8483e",
+   "accent": "#f6ead0",
+   "pattern": "awning"
+  },
+  "great_root": {
+   "index": 100,
+   "solid": true,
+   "color": "#7d5433",
+   "accent": "#553621",
+   "pattern": "great_root"
   }
  }
 }
