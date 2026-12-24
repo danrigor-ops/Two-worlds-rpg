@@ -27,12 +27,14 @@ func _ready() -> void:
 
 func open() -> void:
 	_defs = Options.available()
+	Audio.sfx("ui_open")
 	visible = true
 	InputManager.push_mode(InputManager.Mode.OPTIONS)
 	_refresh(0)
 
 
 func close() -> void:
+	Audio.sfx("ui_close")
 	visible = false
 	InputManager.pop_mode(InputManager.Mode.OPTIONS)
 	closed.emit()
@@ -45,8 +47,10 @@ func _process(_delta: float) -> void:
 	if InputManager.just_pressed("cancel", m) or InputManager.just_pressed("menu", m):
 		close()
 	elif InputManager.just_pressed("move_down", m):
+		Audio.sfx("ui_move")
 		_refresh(posmod(_list.index + 1, _list.rows.size()))
 	elif InputManager.just_pressed("move_up", m):
+		Audio.sfx("ui_move")
 		_refresh(posmod(_list.index - 1, _list.rows.size()))
 	elif InputManager.just_pressed("move_left", m):
 		_change(-1)
@@ -55,6 +59,7 @@ func _process(_delta: float) -> void:
 	elif InputManager.just_pressed("confirm", m):
 		if _list.index == _defs.size():
 			Options.reset()
+			Audio.sfx("ui_confirm")
 			_refresh(_list.index)
 		else:
 			_change(1)
@@ -63,6 +68,7 @@ func _process(_delta: float) -> void:
 func _change(dir: int) -> void:
 	if _list.index < _defs.size():
 		Options.step(_defs[_list.index]["key"], dir)
+		Audio.sfx("ui_confirm")
 		_refresh(_list.index)
 
 

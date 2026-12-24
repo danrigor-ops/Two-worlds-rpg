@@ -10,3 +10,4 @@ export_presets.cfg
 /art_raw/*.jpg
 /art_raw/*.jpeg
 /art_raw/*.webp
+__pycache__/

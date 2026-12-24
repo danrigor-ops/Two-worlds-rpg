@@ -22,6 +22,7 @@ var _time := 0.0
 
 func _ready() -> void:
 	InputManager.set_base_mode(InputManager.Mode.TITLE)
+	Audio.play_screen("title")
 	var picture := Assets.find_art("scenes", "title")
 	add_child(UI.backdrop(picture if picture else Assets.backdrop("KA-01"), 0.0 if picture else 0.15))
 	if picture == null:
@@ -84,6 +85,7 @@ func _process(delta: float) -> void:
 	elif InputManager.just_pressed("confirm", mode):
 		_activate()
 	elif InputManager.just_pressed("cancel", mode) and ITEMS[0]["value"] != "new":
+		Audio.sfx("ui_cancel")
 		_show(MAIN)
 
 
@@ -97,6 +99,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _select(i: int) -> void:
+	Audio.sfx("ui_move")
 	menu.select(i)
 	_note.text = ""
 
@@ -121,7 +124,9 @@ func _activate() -> void:
 	var item: Dictionary = ITEMS[menu.index]
 	if not item["enabled"]:
 		_note.text = item["note"]
+		Audio.sfx("ui_error")
 		return
+	Audio.sfx("ui_cancel" if item["value"] == "back" else "ui_confirm")
 	match item["value"]:
 		"new":
 			GameState.new_game()

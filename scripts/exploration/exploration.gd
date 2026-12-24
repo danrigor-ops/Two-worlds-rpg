@@ -8,6 +8,7 @@ const CAMERA_LIFT := Vector2(0, -16)
 const MAX_LEAP := 2        # Leaf Leap clears up to this many pit tiles
 const MAX_FLOAT := 4       # Gentle Float (Lumi, Chapter 1) crosses wider gaps
 const LEAP_TIME := 0.4
+const STRIDE := 25.0       # pixels between footsteps
 
 var map: MapData
 var tilemap: TileMapLayer
@@ -36,6 +37,7 @@ var _busy := false               # leaping or falling
 var trail := FollowTrail.new()
 var transitioning := false
 var _label_time := 0.0
+var _walked := 0.0               # pixels since the last footstep
 var _tint: CanvasModulate
 var _glows: Array = []   # [{"node": ColorRect, "cell": Vector2i, "obj": Dictionary}]
 
@@ -101,6 +103,8 @@ func _ready() -> void:
 	fade.modulate.a = 0.0
 	fade_layer.add_child(fade)
 
+	Audio.end_battle()
+	Audio.end_scene()
 	load_map(GameState.data["map_id"], GameState.data["spawn"])
 	_run_on_enter()
 
@@ -140,6 +144,7 @@ func load_map(map_id: String, spawn_name: String = "") -> void:
 	map = MapData.load_map(map_id)
 	map.apply_overrides(GameState.get_flag)
 
+	Audio.enter_place(map_id)
 	_apply_tint()
 	painting.texture = Assets.map_painting(map_id, map.pixel_size())
 	tilemap.clear()
@@ -249,6 +254,7 @@ func _on_flag_changed(_flag: String, _value: Variant) -> void:
 	for cell in map.apply_overrides(GameState.get_flag):
 		_repaint_cell(cell)
 	_apply_tint()
+	Audio.enter_place(map.id)
 	# Tide Call can flood the ground under the party: step back to dry land.
 	var lead := leader()
 	if lead and not map.is_walkable(MapData.feet_to_cell(lead.global_position)):
@@ -306,8 +312,13 @@ func _physics_process(_delta: float) -> void:
 	var dir := InputManager.move_vector(InputManager.Mode.EXPLORE)
 	if not GameState.setting("diagonal_movement") and dir != Vector2.ZERO:
 		dir = Vector2(signf(dir.x), 0) if absf(dir.x) > absf(dir.y) else Vector2(0, signf(dir.y))
+	var from := lead.global_position
 	if lead.walk(dir, SPEED):
 		trail.record(lead.global_position)
+		_walked += from.distance_to(lead.global_position)
+		if _walked >= STRIDE:
+			_walked = 0.0
+			Audio.step(map.tile_name(MapData.feet_to_cell(lead.global_position)))
 	var f := follower()
 	if f:
 		f.follow_to(trail.target())
@@ -358,6 +369,7 @@ func _process(delta: float) -> void:
 	if not _notices.is_empty():
 		var lines := _notices.duplicate()
 		_notices.clear()
+		Audio.sfx(_notice_sound(lines))
 		dialogue.show_lines(lines)
 	elif InputManager.just_pressed("confirm", mode):
 		_interact()
@@ -365,6 +377,14 @@ func _process(delta: float) -> void:
 		swap_leader()
 	elif InputManager.just_pressed("menu", mode):
 		menu.open()
+
+
+static func _notice_sound(lines: Array) -> String:
+	if lines.any(func(l: String) -> bool: return l.begins_with("Quest complete")):
+		return "quest_done"
+	if lines.any(func(l: String) -> bool: return l.begins_with("New quest")):
+		return "quest_new"
+	return "item_get"
 
 
 # --- Actions -----------------------------------------------------------------
@@ -379,6 +399,7 @@ func swap_leader() -> bool:
 		trail.reset(f.global_position)
 	trail.reverse_for_swap()
 	GameState.set_leader(f.member_id)
+	Audio.sfx("swap")
 	return true
 
 
@@ -431,6 +452,7 @@ func _try_leap(lead: PartyMember) -> bool:
 
 func _leap(lead: PartyMember, to: Vector2) -> void:
 	_busy = true
+	Audio.sfx("leap")
 	InputManager.push_mode(InputManager.Mode.CUTSCENE)
 	var from := lead.global_position
 	var t := create_tween()
@@ -444,6 +466,7 @@ func _leap(lead: PartyMember, to: Vector2) -> void:
 			f.follow_to(trail.target()), 0.0, 1.0, LEAP_TIME)
 	await t.finished
 	lead.sprite.position.y = 0
+	Audio.step(map.tile_name(MapData.feet_to_cell(to)))
 	_last_safe = to
 	InputManager.pop_mode(InputManager.Mode.CUTSCENE)
 	_busy = false
@@ -452,6 +475,7 @@ func _leap(lead: PartyMember, to: Vector2) -> void:
 ## Stepping onto a pit: drop in, then come back on the last safe ground.
 func _fall() -> void:
 	_busy = true
+	Audio.sfx("fall")
 	InputManager.push_mode(InputManager.Mode.CUTSCENE)
 	var lead := leader()
 	var t := create_tween()
@@ -543,6 +567,7 @@ func _root_grip(lead: PartyMember, crate: Vector2i) -> void:
 		dialogue.play_scene("grip_no_room")
 		return
 	map.move_movable(crate, here)
+	Audio.sfx("crate", 0.06)
 	_repaint_cell(crate)
 	_repaint_cell(here)
 	lead.place_at(MapData.cell_to_feet(back), lead.facing)
@@ -578,6 +603,7 @@ func _on_story_event(name: String) -> void:
 			await _wait_for_explore()
 			if parts.size() > 3 and parts[3] == "save_first":
 				Saves.autosave()
+			Audio.set_off(parts[1], parts[2])
 			travel(parts[1], parts[2])
 			return
 		"chapter_end":
@@ -597,6 +623,7 @@ func _on_story_event(name: String) -> void:
 		"reset_map":
 			await dialogue.finished
 			await _wait_for_explore()
+			Audio.sfx("lever")
 			travel(map.id, parts[1])
 			return
 		"mission":
@@ -716,6 +743,7 @@ func _try_door(door: Dictionary, cell: Vector2i) -> void:
 
 
 func _use_door(door: Dictionary) -> void:
+	Audio.sfx("door")
 	transitioning = true
 	InputManager.push_mode(InputManager.Mode.TRANSITION)
 	var notes: Array = []

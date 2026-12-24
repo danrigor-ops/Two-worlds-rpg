@@ -42,6 +42,7 @@ static func chapter_number(s: Array) -> int:
 
 func _ready() -> void:
 	InputManager.set_base_mode(InputManager.Mode.CUTSCENE)
+	Audio.play_screen("chapter_end")
 	var s := stage()
 	var next := chapter_number(s) + 1
 	_continue = s[5] and next <= BUILT_UP_TO
@@ -66,4 +67,5 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if InputManager.just_pressed("confirm", InputManager.Mode.CUTSCENE):
+		Audio.sfx("ui_confirm")
 		get_tree().change_scene_to_file("res://scenes/exploration.tscn" if _continue else "res://scenes/title.tscn")

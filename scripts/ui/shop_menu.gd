@@ -35,6 +35,7 @@ static func shop_def(id: String) -> Dictionary:
 func open(id: String) -> void:
 	shop_id = id
 	_items = shop_def(id).get("items", [])
+	Audio.sfx("ui_open")
 	row = 0
 	visible = true
 	InputManager.push_mode(InputManager.Mode.MENU)
@@ -42,6 +43,7 @@ func open(id: String) -> void:
 
 
 func close() -> void:
+	Audio.sfx("ui_close")
 	visible = false
 	InputManager.pop_mode(InputManager.Mode.MENU)
 	closed.emit()
@@ -55,12 +57,17 @@ func _process(_delta: float) -> void:
 		close()
 	elif InputManager.just_pressed("move_down", m) and not _items.is_empty():
 		row = (row + 1) % _items.size()
+		Audio.sfx("ui_move")
 		_refresh("")
 	elif InputManager.just_pressed("move_up", m) and not _items.is_empty():
 		row = (row - 1 + _items.size()) % _items.size()
+		Audio.sfx("ui_move")
 		_refresh("")
 	elif InputManager.just_pressed("confirm", m) and not _items.is_empty():
-		_refresh(buy(_items[row]))
+		var before := GameState.item_count(_items[row])
+		var line := buy(_items[row])
+		Audio.sfx("coin" if GameState.item_count(_items[row]) > before else "ui_error")
+		_refresh(line)
 
 
 ## Buys one. Returns the line to show.
