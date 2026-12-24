@@ -1,7 +1,7 @@
 {
  "id": "KA-01",
  "name": "Root Square",
- "status": "Laid out from the village mockup; generated tiles until it is painted",
+ "status": "Painted by Dennis. Blocked cells follow the painting, so change both together",
  "width": 40,
  "height": 30,
  "legend": {
@@ -28,34 +28,34 @@
  },
  "rows": [
   "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-  "TTTTTTTTTTTTTTTTTTTTETTTTTTTTTTTTTTTTTTT",
-  "TTTT.......T.......==..CCCCCCCC.....TTTT",
-  "TT..hhhhhhh.hhhhhh.==fCCCCCCCCCC.T....TT",
-  "TT..hhhhhhh.hhhhhh.==.CCCCCCCCCC......TT",
-  "TT..hhhhhhh.hhhhhh.==f.CRRRRRRC.hhhhh.TT",
-  "TT..HHHHHHH.HHHHHH.==.l.RRRRRR.lhhhhh.TT",
-  "TT..pppDppp.pppdpp.==..rRRRRRRrThhhhh.TT",
-  "TT.....=...f...======..rrrl.rrr.HHHHH.TT",
-  "TTT..ff=.f...l.....==.f.r....r.rppdpp.TT",
-  "TT.....=.aaa.o.oooo==ooooo.o...ff.=...TT",
-  "TT..f..=cMMM.ooooooooooooooo..aaa.=.f.TT",
-  "TT...f.=....ooo..oooooooooooolMMMc=f..TT",
-  "TT.f...=....oooooooooooo..ooo.....=.f.TT",
-  "TTT....======ooooooooooof.oo==========TT",
-  "TT.....======ooooooooooooooo==========ET",
-  "TT..........ooooooooooooooooo=........TT",
-  "TT.hhhhhhhfl.oo.oooooo..oooo.=...l.ff.TT",
-  "TT.hhhhhhh....foooo==oooooo..jj......TTT",
-  "TT.HHHHHHHf.aaa....==...f....jj...f...TT",
-  "TT.pppdppp..MMMc.l.==.....~~~jj~~~~~..TT",
-  "TT....===============.f..~~~~jj~~~~~~.TT",
-  "TT.f...............==..T.~~~~jj~~~~~~.TT",
-  "TTT...f.....f......==....~~~jjjj~~~~~.TT",
-  "TT.......T......f..==..f.~~~jjjj~~~~~.TT",
-  "TT.T..........T..f.==.T...~~~~~~~~~~~.TT",
-  "TT...f.....f....f..==...f..~~~~~~~~~..TT",
-  "TTT.....T..........==...............TTTT",
-  "TTTTTTTTTTTTTTTTTTTETTTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTTTEETTTTTTTTTTTTTTTTTTT",
+  "TTTTTTTTTTTTTTTTTT.==CCCCCCCCCCTTTTTTTTT",
+  "TTTThhhhhhhThhhhhh.==CCCCCCCCCCT.T.TTTTT",
+  "TTTThhhhhhhThhhhhh.==CCCCCCCCCCT...TTTTT",
+  "TTT.hhhhhhh.hhhhhh.==f.CRRRRRRC.hhhhhTTT",
+  "TTT.HHHHHHH.HHHHHH.==...RRRRRR..hhhhhTTT",
+  "TTTTpppDppp.pppdpp.==..rRRRRRRr.hhhhhTTT",
+  "TTT..T.=TTTf...======..rrrrrrrr.HHHHH.TT",
+  "TTT..ff=.f.........==.f.rrrrrr.rppdpp.TT",
+  "TT.....=.aaa.o.oooo==ooooo.o...ff.=TT.TT",
+  "TT.TTT.=cMMM.ooooooooooooooo..aaa.=.f.TT",
+  "TT.TTT.=....ooo..oooooooooooo.MMMc=fTTTT",
+  "TT.TTT.=....oooooooooooo..ooo.....=.TTTT",
+  "TT.....======ooooooooooof.oo==========ET",
+  "TTTTT..======ooooooooooooooo==========ET",
+  "TTTTT.......ooooooooooooooooo=.....TTTTT",
+  "TT.hhhhhhhf..oo.oooooo..oooo.=.....TTTTT",
+  "TT.hhhhhhh....foooo==oooooo..jj.T...T.TT",
+  "TT.HHHHHHHT.aaa....==...f..~~jj~~~f...TT",
+  "TT.pppdpppT.MMMc...==.....~~~jj~~~~~..TT",
+  "TT..T.===============.f..~~~~jj~~~~~~.TT",
+  "TTTT...............==..T.~~~~jj~~~~~~.TT",
+  "TTT...f.....f..TTT.==....~~~jjjj~~~~~.TT",
+  "TT..TTT..T.....TTT.==..f.~~~jjjj~~~~~.TT",
+  "TT.TTTT.......T.Tf.==.T...~~~~~~~~~~~.TT",
+  "TTTTTT..TTTTT...f..==...f..~~~~~~~~~..TT",
+  "TTTTT...TTTTT.TT...==..TTT.......TT.TTTT",
+  "TTTTTTTTTTTTTTTTTTTEETTTTTTTTTTTTTTTTTTT",
   "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
  ],
  "spawns": {
@@ -101,6 +101,13 @@
    "to_spawn": "from_square"
   },
   {
+   "id": "exit_to_hollow_2",
+   "x": 19,
+   "y": 1,
+   "to_map": "KA-05",
+   "to_spawn": "from_square"
+  },
+  {
    "id": "exit_to_market",
    "x": 38,
    "y": 15,
@@ -108,8 +115,36 @@
    "to_spawn": "from_square"
   },
   {
+   "id": "exit_to_market_2",
+   "x": 38,
+   "y": 14,
+   "to_map": "KA-04",
+   "to_spawn": "from_square"
+  },
+  {
    "id": "exit_to_glade",
    "x": 19,
+   "y": 28,
+   "to_map": "KA-06",
+   "to_spawn": "from_square",
+   "require": [
+    {
+     "if_flags": [
+      "elder_warning_heard"
+     ],
+     "else_scene": "glade_need_nenek"
+    },
+    {
+     "if_flags": [
+      "bobo_parcel_quest_started"
+     ],
+     "else_scene": "glade_need_bobo"
+    }
+   ]
+  },
+  {
+   "id": "exit_to_glade_2",
+   "x": 20,
    "y": 28,
    "to_map": "KA-06",
    "to_spawn": "from_square",
