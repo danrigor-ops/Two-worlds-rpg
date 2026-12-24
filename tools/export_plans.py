@@ -47,7 +47,18 @@ def draw(mp, tiles, shape):
             if t["pattern"] == "tree":
                 d.rectangle((a, b, a + T - 1, b + T - 1), fill=t["accent"])
                 d.ellipse((a + 2, b + 2, a + T - 3, b + T - 3), fill=t["color"])
-            elif name == "door":
+            elif t["pattern"] == "thatch":      # roofs: lines along the straw
+                for i in range(4, T, 8):
+                    d.line((a, b + i, a + T - 1, b + i), fill=t["accent"], width=2)
+            elif t["pattern"] == "canopy":      # one mass of leaves
+                d.arc((a + 4, b + 8, a + T - 5, b + T + 4), 180, 360, fill=t["accent"], width=3)
+            elif t["pattern"] in ("bark", "great_root"):
+                for i in (8, 20):
+                    d.line((a + i, b, a + i, b + T - 1), fill=t["accent"], width=3)
+            elif t["pattern"] == "awning":
+                for i in (0, 16):
+                    d.rectangle((a + i, b, a + i + 7, b + T - 1), fill=t["accent"])
+            elif name in ("door", "house_door"):
                 d.rectangle((a + 6, b + 3, a + T - 7, b + T - 1), fill=t["accent"])
             elif t["solid"] and t["pattern"] != "water":
                 d.rectangle((a + 5, b + 5, a + T - 6, b + T - 6), outline=t["accent"], width=3)

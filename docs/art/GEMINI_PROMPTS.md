@@ -228,7 +228,7 @@ This character appears in the attached pictures. Match the design, face, clothes
 Save as `map_KA-01.png`. Attach: `mockup.png`, `plan_KA-01.png`.
 
 ```text
-A painted map of the village square of a hidden forest-spirit village: wooden stilt houses with thatched roofs, a huge ancient tree with lanterns and walkways in its branches, a stone path and a little pond, at golden dusk.
+A painted map of the village square of a hidden forest-spirit village at golden dusk: a huge ancient tree at the top, right of centre, with a wide leafy crown, a thick brown trunk, spreading roots, and lanterns in its branches; four wooden houses with golden thatched roofs, their doors on the lower side; three market stalls with red and white striped awnings; a round cobbled plaza with small grass patches; sandy paths; and a wooden jetty over a pond at the bottom right.
 
 Layout: one complete game map seen from above at a slight angle, like the village in the attached mockup, in a 4:3 image with exactly the same framing as the attached floor plan. The plan is exact: every wall, path, door, tree, building, stretch of water and open space stays in the same place and at the same size, right to the edges. Paint over the plain blocks to turn them into one beautiful, continuous place. Open ground on the plan stays open and clearly walkable, and blocked areas look clearly blocked. No people, creatures, menus, arrows or grid lines.
 

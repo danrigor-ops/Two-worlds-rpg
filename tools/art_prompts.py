@@ -448,7 +448,7 @@ for sid, title, part, desc in SCENES:
 
 # 7b. Whole painted maps -------------------------------------------------------------------
 MAPS = {
- "KA-01": "the village square of a hidden forest-spirit village: wooden stilt houses with thatched roofs, a huge ancient tree with lanterns and walkways in its branches, a stone path and a little pond, at golden dusk",
+ "KA-01": "the village square of a hidden forest-spirit village at golden dusk: a huge ancient tree at the top, right of centre, with a wide leafy crown, a thick brown trunk, spreading roots, and lanterns in its branches; four wooden houses with golden thatched roofs, their doors on the lower side; three market stalls with red and white striped awnings; a round cobbled plaza with small grass patches; sandy paths; and a wooden jetty over a pond at the bottom right",
  "KA-02": "the cosy inside of a small tree-root cottage: wooden floor, a bed with a red blanket, a table and a woven rug, lit by a warm lantern",
  "KA-04": "a small forest market of striped awnings, crates of fruit and hanging lanterns among big trees",
  "KA-05": "a quiet hollow under giant glowing roots with a still pool, where the village elder lives",
