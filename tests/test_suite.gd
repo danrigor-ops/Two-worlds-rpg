@@ -7,7 +7,7 @@ var root: Window
 var _passed := 0
 var _failed: Array[String] = []
 var _sections_done := 0
-const SECTIONS := 31
+const SECTIONS := 32
 
 
 func check(cond: bool, label: String) -> void:
@@ -65,6 +65,9 @@ func run(t: SceneTree) -> int:
 	print("Options and dropped-in art")
 	_test_options(opts, gs)
 	await _test_art(assets)
+
+	print("Music and sound effects")
+	await _test_audio(gs, im, opts)
 
 	print("Battle feedback and the menu pages")
 	await _test_battle_feedback(gs, im, opts)
@@ -623,6 +626,103 @@ func _test_art(assets: Node) -> void:
 				whole = whole and " ".join(pages) == step["text"]
 				longest = maxi(longest, pages.size())
 	check(fits and whole and longest > 1, "long dialogue is split into boxfuls and nothing is cut off")
+	_sections_done += 1
+
+
+## Every map, battle and scene finds its music, and the tune below a battle or
+## a story scene comes back when it ends.
+func _test_audio(gs: Node, im: Node, opts: Node) -> void:
+	var audio: Node = root.get_node("Audio")
+	var missing: Array = []
+	for f: Array in audio.named_files():
+		if audio.find_sound(f[0], f[1]) == null:
+			missing.append("/".join(f))
+	# Sounds named in the scripts, and the look of every skill, which doubles as its sound.
+	var named := RegEx.create_from_string("Audio\\.sfx\\(\"(\\w+)\"(?: if [^\\n]*? else \"(\\w+)\")?")
+	for dir: String in ["battle", "core", "exploration", "ui"]:
+		for file in DirAccess.get_files_at("res://scripts/" + dir):
+			if file.ends_with(".gd"):
+				for m in named.search_all(FileAccess.get_file_as_string("res://scripts/%s/%s" % [dir, file])):
+					for id: String in [m.get_string(1), m.get_string(2)]:
+						if id != "" and audio.find_sound("sfx", id) == null:
+							missing.append("sfx/" + id)
+	for sk: Dictionary in JsonUtil.load_dict(Battle.SKILLS_PATH)["skills"].values():
+		if audio.find_sound("sfx", sk.get("fx", "hit")) == null:
+			missing.append("sfx/" + sk["fx"])
+	check(missing.is_empty(), "every tune and sound the game names has a file: %s" % ", ".join(missing))
+	var silent: Array = []
+	for file in DirAccess.get_files_at("res://content/maps/"):
+		if audio.place_track(file.get_basename()) == "":
+			silent.append(file)
+	check(silent.is_empty(), "every map has music: %s" % ", ".join(silent))
+	var scenes_ok := true
+	for table: String in ["scene_music", "scene_sfx"]:
+		for id: String in audio.content[table]:
+			scenes_ok = scenes_ok and Dialogue.has_scene(id)
+	for kind: String in audio.content["steps"]:
+		for tile: String in audio.content["steps"][kind]:
+			scenes_ok = scenes_ok and MapData.tile_defs().has(tile)
+	check(scenes_ok, "content/audio.json only names real scenes and tiles")
+
+	gs.new_game()
+	var heard: Array[String] = []
+	var listen := func(id: String) -> void: heard.append(id)
+	audio.played.connect(listen)
+	audio.play_screen("title")
+	check(audio.track == "title" and audio._music[audio._front].playing and audio._music[audio._front].stream.loop, "the title tune plays and loops")
+	audio.enter_place("KA-01")
+	check(audio.track == "village", "the village has its own tune")
+	audio.start_scene("C11_veil_halt")
+	audio.start_battle("thornkeeper_boss", true)
+	check(audio.track == "boss" and "encounter" in heard, "a boss battle cuts in over a story scene")
+	audio.battle_result("victory")
+	check(audio.track == "victory" and not audio._music[audio._front].stream.loop, "the victory tune plays once")
+	audio.end_battle()
+	check(audio.track == "tender", "after the battle the scene's music returns")
+	audio.end_scene()
+	check(audio.track == "village", "and after the scene, the village's")
+	audio.enter_place("GT-01")
+	var night: String = audio.track
+	gs.set_flag("ch04_shadow_beaten")
+	audio.enter_place("GT-01")
+	check(night == "grove" and audio.track == "tender", "the estate's music changes at dawn")
+
+	var bus := AudioServer.get_bus_index("Music")
+	opts.set_value("music_volume", 0.0)
+	check(AudioServer.is_bus_mute(bus) and not AudioServer.is_bus_mute(AudioServer.get_bus_index("Sounds")), "music can be turned off on its own")
+	opts.set_value("music_volume", 0.5)
+	var half := AudioServer.get_bus_volume_db(bus)
+	opts.set_value("music_volume", 1.0)
+	check(not AudioServer.is_bus_mute(bus) and half < -6.0 and is_zero_approx(AudioServer.get_bus_volume_db(bus)), "and turned up and down")
+	opts.reset()
+
+	# A file dropped in under the same name wins, even before the editor imports it.
+	DirAccess.make_dir_recursive_absolute("user://test_audio/music")
+	var own := AudioStreamWAV.new()
+	own.format = AudioStreamWAV.FORMAT_16_BITS
+	own.mix_rate = 22050
+	own.data = PackedByteArray([0, 0, 0, 16, 0, 0, 0, 240]).duplicate()
+	own.save_to_wav("user://test_audio/music/title.wav")
+	audio.sound_root = "user://test_audio/"
+	audio._found.clear()
+	check(audio.find_sound("music", "title") is AudioStreamWAV and audio.find_sound("music", "village") == null, "a dropped-in tune is used, and a missing one is silence")
+	audio.sound_root = "res://assets/"
+	audio._found.clear()
+
+	# Walking makes footsteps that fit the floor.
+	gs.set_flag("p00_seen")
+	var walk: Node = load("res://scenes/exploration.tscn").instantiate()
+	root.add_child(walk)
+	await _wait(2)
+	walk.warp("KA-02", "start")
+	await _wait(2)
+	heard.clear()
+	await _press_for("move_down", 60)
+	check("step_wood" in heard and not "step_grass" in heard, "wooden floors sound like wood")
+	audio.played.disconnect(listen)
+	root.remove_child(walk)
+	walk.free()
+	im.set_base_mode(im.Mode.EXPLORE)
 	_sections_done += 1
 
 

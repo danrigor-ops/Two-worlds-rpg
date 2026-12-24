@@ -54,12 +54,14 @@ func open() -> void:
 	row = 0
 	inside = false
 	visible = true
+	Audio.sfx("ui_open")
 	InputManager.push_mode(InputManager.Mode.MENU)
 	_refresh()
 
 
 func close() -> void:
 	visible = false
+	Audio.sfx("ui_close")
 	InputManager.pop_mode(InputManager.Mode.MENU)
 
 
@@ -83,20 +85,24 @@ func _process(_delta: float) -> void:
 	elif not inside:
 		if (InputManager.just_pressed("confirm", m) or InputManager.just_pressed("move_right", m)) and not _rows.is_empty():
 			inside = true
+			Audio.sfx("ui_confirm")
 			_refresh()
 	elif InputManager.just_pressed("confirm", m) and _rows[row].has("action"):
+		Audio.sfx("ui_confirm")
 		_feedback = _rows[row]["action"].call()
 		if visible:
 			_refresh()
 
 
 func _step_out() -> void:
+	Audio.sfx("ui_cancel")
 	inside = false
 	row = 0
 	_refresh()
 
 
 func _move(dir: int) -> void:
+	Audio.sfx("ui_move")
 	if inside:
 		row = posmod(row + dir, maxi(1, _rows.size()))
 	else:

@@ -1,0 +1,73 @@
+{
+  "status": "WORKING_PROPOSAL",
+  "note": "Which tune and sound plays where. Names are files in assets/music and assets/sfx. A map id wins over its region (the letters before the dash). 'map_flags' switches a map's tune once a story flag is set.",
+  "title": "title",
+  "regions": {
+    "KA": "village", "SM": "town", "TR": "town", "BS": "station", "VT": "veil_train", "RV": "river",
+    "BK": "kencana", "GT": "grove", "SB": "forest", "PM": "carnival", "EH": "mountain",
+    "LM": "lantern_moon", "AR": "archive", "FC": "crossing", "EP": "epilogue"
+  },
+  "maps": {
+    "KA-06": "forest", "KA-07": "forest", "KA-08": "forest",
+    "VT-06": "veil", "BK-04": "veil", "BK-05": "veil", "PM-02": "veil"
+  },
+  "map_flags": {
+    "GT-01": {"flag": "ch04_shadow_beaten", "music": "tender"}
+  },
+  "battle": "battle",
+  "boss": "boss",
+  "encounters": {"keeper_final": "final_boss", "silence_boss": "final_boss", "lost_luggage": "boss"},
+  "victory": "victory",
+  "defeat": "defeat",
+  "chapter_end": "chapter_end",
+  "once": ["victory", "defeat", "chapter_end"],
+  "scene_music": {
+    "P00_wake": "veil",
+    "C11_veil_halt": "tender",
+    "C11_dawn": "tender",
+    "C2_03_old_pole": "tender",
+    "C2_05_tide_song": "tender",
+    "C2_08_nenek_arus": "tender",
+    "C2_09_morning": "tender",
+    "C3_07_name_back": "tender",
+    "C4_04_mediation": "tender",
+    "C5_06_breathing": "tender",
+    "C8_04_keeper": "veil",
+    "C9_02_page_1": "tender",
+    "C9_02_page_2": "tender",
+    "C9_02_page_3": "tender",
+    "C9_03_mayas_page": "tender",
+    "C10_03_promise": "tender"
+  },
+  "scene_sfx": {
+    "C2_02_tide_call": "whistle", "tide_toggle": "whistle", "rv04_tide_toggle": "whistle", "C2_05_tide_song": "whistle",
+    "P00_wake": "train", "C08_board": "train", "EP_02_board": "train", "C11_dawn": "train",
+    "lever_1": "lever", "lever_2": "lever", "lever_3": "lever", "C6_05_lever": "lever",
+    "PZ5_open_gate": "gate", "C9_01_gate_1": "gate", "C9_01_gate_3": "gate",
+    "PZ4_root_grip": "crate",
+    "PZ2_echo_sight": "echo", "PZ4_bridge_echo": "echo", "PZ104_echo": "echo", "C05_dead_letter_touch": "echo", "C06_memory_touch": "echo",
+    "C2_03_old_pole": "echo", "C6_03_echo_sight": "echo",
+    "C8_02_echo": "echo", "memory_1": "echo", "memory_2": "echo", "memory_3": "echo", "oath_stone_after": "echo",
+    "C9_02_page_1": "echo", "C9_02_page_2": "echo", "C9_02_page_3": "echo",
+    "regrow_1": "bloom", "regrow_2": "bloom", "C8_02_regrow": "bloom",
+    "C10_01_lantern_1": "bloom", "C10_01_lantern_2": "bloom", "C10_01_lantern_3": "bloom", "C10_01_lantern_4": "bloom",
+    "C7_02_mist_1": "cyclone", "C7_02_mist_2": "cyclone", "C7_02_mist_3": "cyclone",
+    "C7_04_break_1": "stone", "C7_04_break_2": "stone", "C7_04_break_3": "stone", "C8_03_break": "stone",
+    "PZ104_wrong": "ui_error", "lever_caught": "ui_error"
+  },
+  "flag_sfx": {
+    "ch03_photo_1": "echo", "ch03_photo_2": "echo", "ch03_photo_3": "echo",
+    "ch03_mast_1": "spark", "ch03_mast_2": "spark", "ch03_mast_3": "spark",
+    "ch04_tree_1": "bloom", "ch04_tree_2": "bloom", "ch04_tree_3": "bloom", "ch09_gate_2": "gate"
+  },
+  "travel_sfx": {
+    "TR-01:start": "engine", "GT-01:from_lorry": "engine", "BK-01:from_estate": "engine", "EH-01:from_carnival": "engine",
+    "PM-04:from_train": "train", "EP-01:from_crossing": "train",
+    "BK-01:from_barge": "tide", "RV-01:from_kencana": "tide", "RV-05:arrive": "tide"
+  },
+  "steps": {
+    "wood": ["floor", "rug", "door", "bridge", "jetty", "roof", "log", "crate_float", "vine_bridge", "carnival_floor", "bell_floor"],
+    "stone": ["stone", "tile_floor", "rail", "halt", "mirror_shown", "lantern_street", "archive_floor", "gate_open",
+      "lantern_bridge", "crossing_floor", "platform", "cobble", "rubble", "veil"]
+  }
+}

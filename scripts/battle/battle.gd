@@ -107,6 +107,7 @@ func _build_ui() -> void:
 	_options = OptionsMenu.new()
 	add_child(_options)
 	_open_curtain()
+	Audio.start_battle(encounter_id, encounter.get("boss", false))
 
 
 ## Black bars slide apart as the battle begins.
@@ -193,8 +194,12 @@ func _show_hit(target: Dictionary, dmg: int, look: String, judgement := "miss") 
 	var hero: bool = target["side"] == "hero"
 	if dmg <= 0:
 		s.dodge()
+		Audio.sfx("dodge", 0.05)
 		_fx.number(s.top() + Vector2(0, 14), "Dodge!", Color("#82e8ff"))
 		return
+	Audio.sfx("hurt" if hero else "hit", 0.08)
+	if look != "hit":
+		Audio.sfx(look, 0.05)
 	var share := float(dmg) / float(target["max_hp"])
 	var power := clampf(0.6 + share * 2.0 + (0.5 if judgement == "perfect" else 0.0), 0.6, 2.0)
 	_fx.burst(s.middle(), look, power)
@@ -212,6 +217,7 @@ func _show_hit(target: Dictionary, dmg: int, look: String, judgement := "miss") 
 func _show_heal(target: Dictionary, amount: int, mp := false) -> void:
 	var s: BattleSprite = _sprites[target["id"]]
 	_fx.burst(s.middle(), "heal")
+	Audio.sfx("heal")
 	_fx.number(s.middle(), "+%d%s" % [amount, " MP" if mp else ""], Color("#82e8ff") if mp else Color("#9ff0a0"))
 	_refresh_status()
 
@@ -220,6 +226,7 @@ func _show_fall(uid: String) -> void:
 	var s: BattleSprite = _sprites[uid]
 	if not s.down:
 		s.fall()
+		Audio.sfx("enemy_fall" if s.side == "enemy" else "hero_fall")
 		if s.side == "enemy":
 			_fx.motes(s.middle(), s.height * 0.35)
 
@@ -338,6 +345,7 @@ func _hero_turn(u: Dictionary) -> bool:
 			"guard":
 				combat.spend_token(u)
 				combat.guard(u)
+				Audio.sfx("guard")
 				await _say("%s guards. (+%d MP)" % [u["name"], Combat.GUARD_MP])
 				return false
 			"item":
@@ -372,6 +380,7 @@ func _hero_turn(u: Dictionary) -> bool:
 				return false
 			"run":
 				combat.spend_token(u)
+				Audio.sfx("run")
 				await _say("Reno and Lumi ran away!")
 				return true
 	return false
@@ -447,6 +456,7 @@ func _team_attack(t: Dictionary) -> void:
 		_hud.message("%s! (%d/%d)" % [t["name"], i + 1, int(t["cues"])])
 		judgements.append(await _cue(target["id"], users[i % users.size()], true))
 		_fx.burst(_sprites[target["id"]].middle(), "cyclone", 1.0 if judgements[-1] == "miss" else 1.6)
+		Audio.sfx("cyclone", 0.05, 0.9 + 0.12 * i)
 		_sprites[target["id"]].hit(0.6)
 		shake(4.0)
 	var dmg := combat.team_hit(users, target, float(t["mult"]), judgements)
@@ -467,6 +477,7 @@ func _team_support(t: Dictionary) -> void:
 		_hud.message("%s! (%d/%d)" % [t["name"], i + 1, int(t["cues"])])
 		var who: String = users[i % users.size()]
 		judgements.append(await _cue(who, who, false))
+	Audio.sfx("shield")
 	var pct := float(t.get("heal_pct_miss", 10)) if "miss" in judgements else float(t.get("heal_pct", 15))
 	var parts: PackedStringArray = []
 	for h in combat.side("hero"):
@@ -479,6 +490,7 @@ func _team_support(t: Dictionary) -> void:
 
 
 func _cut_in(t: Dictionary) -> void:
+	Audio.sfx("cut_in")
 	var cut := CutIn.new()
 	add_child(cut)
 	await cut.play(_team.find_key(t), t["name"], t["users"], 1.3 / speed)
@@ -538,6 +550,7 @@ func _check_phase(u: Dictionary) -> void:
 	u.erase("charging")
 	var ph: Dictionary = phases[idx]
 	_log("phase %d" % idx)
+	Audio.sfx("phase")
 	_sprites[u["id"]].stop_charging()
 	_sprites[u["id"]].flash(Color("#e43636"), 0.5)
 	_fx.burst(_sprites[u["id"]].middle(), "dark", 2.0)
@@ -577,11 +590,13 @@ func _enemy_turn(u: Dictionary) -> void:
 			# Telegraphed: announced now, lands on its next turn. Guard or dodge it.
 			u["charging"] = atk
 			_sprites[u["id"]].charging = true
+			Audio.sfx("charge")
 			_log("%s telegraph %s" % [u["id"], atk["name"]])
 			await _say(atk.get("telegraph_text", "%s is getting ready to use %s!" % [u["name"], atk["name"]]))
 			return
 	if atk.get("guard", false):
 		combat.guard(u)
+		Audio.sfx("guard", 0.0, 0.8)
 		_refresh_status()
 		_log("%s guard" % u["id"])
 		await _say("%s uses %s! It braces itself." % [u["name"], atk["name"]])
@@ -590,6 +605,7 @@ func _enemy_turn(u: Dictionary) -> void:
 		for e in combat.side("enemy"):
 			if e != u:
 				e["haste"] = true
+		Audio.sfx("status", 0.0, 1.3)
 		_log("%s haste" % u["id"])
 		await _say("%s uses %s! Its friends will move first next round." % [u["name"], atk["name"]])
 		return
@@ -603,6 +619,7 @@ func _enemy_turn(u: Dictionary) -> void:
 	_hud.message("%s uses %s%s!" % [u["name"], atk["name"], "" if targets.size() > 1 else " on " + aim["name"]])
 	if atk.get("kind", "") == "status":
 		var landed := Combat.add_status(aim, atk["applies"], int(atk.get("turns", 1)))
+		Audio.sfx("status")
 		_fx.burst(_sprites[aim["id"]].middle(), "dark")
 		_refresh_status()
 		_log("%s -> %s status %s" % [u["id"], aim["id"], atk["applies"]])
@@ -672,6 +689,7 @@ func _summon(u: Dictionary, def_id: String) -> void:
 		_sprites[uid].queue_free()
 	_add_sprite(uid, m["char_id"], "enemy", FEET_SUMMON)
 	_sprites[uid].appear()
+	Audio.sfx("summon")
 	_fx.burst(_sprites[uid].middle(), "dark")
 	_hud_enemies()
 	_log("%s summon %s" % [u["id"], def_id])
@@ -696,6 +714,7 @@ func _lowest_mp_hero() -> Dictionary:
 
 
 func _win() -> void:
+	Audio.battle_result("victory")
 	for h in combat.side("hero"):
 		_sprites[h["id"]].hop()
 	var xp := 0
@@ -711,6 +730,7 @@ func _win() -> void:
 		m["hp"] = m["max_hp"]
 		m["mp"] = m["max_mp"]
 	for line in ups:
+		Audio.sfx("level_up")
 		await _say(line, true)
 	for k: String in encounter.get("win_key_items", []):
 		GameState.add_key_item(k)
@@ -720,13 +740,16 @@ func _win() -> void:
 
 
 func _lose() -> void:
+	Audio.battle_result("defeat")
 	await _say("Reno and Lumi are worn out...", true)
 	GameState.load_from_dict(snapshot)
 	_log("retry")
+	Audio.start_battle(encounter_id, encounter.get("boss", false))
 
 
 func _end(result: String) -> void:
 	InputManager.pop_mode(InputManager.Mode.BATTLE)
+	Audio.end_battle()
 	ended.emit(result)
 	queue_free()
 
@@ -740,6 +763,7 @@ func _cue(target_id: String, attacker_id: String, close: bool) -> String:
 	var attacker: BattleSprite = _sprites[attacker_id]
 	var target: BattleSprite = _sprites[target_id]
 	var t := attacker.lunge(target.home, close, 0.3 / speed) if attacker != target else null
+	Audio.sfx("swing" if close else "cast", 0.06)
 	if auto_judge != "":
 		if t:
 			await t.finished
@@ -753,9 +777,12 @@ func _cue(target_id: String, attacker_id: String, close: bool) -> String:
 		_ring.visible = true
 		_cue_time_us = Time.get_ticks_usec() + int(CUE_LEAD_MS * 1000.0)
 		_cue_active = true
+		Audio.sfx("cue")
 		_cue_result = await _cue_done
 		_ring.visible = false
 	_hud.banner(_cue_result)
+	if _cue_result in ["perfect", "good"]:
+		Audio.sfx(_cue_result)
 	attacker.go_home(0.2 / speed)
 	return _cue_result
 
@@ -858,8 +885,12 @@ func _process(delta: float) -> void:
 		elif InputManager.just_pressed("confirm", mode):
 			var it: Dictionary = _menu_items[_menu_index]
 			if it["enabled"]:
+				Audio.sfx("ui_confirm")
 				_menu_done.emit(it["value"])
+			else:
+				Audio.sfx("ui_error")
 		elif _menu_back_allowed and InputManager.just_pressed("cancel", mode):
+			Audio.sfx("ui_cancel")
 			_menu_done.emit(null)
 		return
 	if InputManager.just_pressed("confirm", mode):
@@ -867,6 +898,7 @@ func _process(delta: float) -> void:
 
 
 func _move_menu(step: int) -> void:
+	Audio.sfx("ui_move")
 	for i in _menu_items.size():
 		_menu_index = (_menu_index + step + _menu_items.size()) % _menu_items.size()
 		if _menu_items[_menu_index]["enabled"]:

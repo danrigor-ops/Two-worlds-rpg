@@ -19,6 +19,7 @@ Assets="*res://autoload/assets.gd"
 Quests="*res://autoload/quests.gd"
 Saves="*res://autoload/saves.gd"
 Options="*res://autoload/options.gd"
+Audio="*res://autoload/audio.gd"
 
 [display]
 

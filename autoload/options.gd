@@ -6,6 +6,12 @@ extends Node
 signal changed(key: String)
 
 const DEFS := [
+	{"key": "music_volume", "name": "Music", "values": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
+		"labels": ["Off", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"], "default": 0.8,
+		"help": "How loud the music plays."},
+	{"key": "sound_volume", "name": "Sound effects", "values": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
+		"labels": ["Off", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"], "default": 0.8,
+		"help": "How loud footsteps, menus and battles are."},
 	{"key": "text_speed", "name": "Text speed", "values": [0.6, 1.0, 1.8, 0.0], "labels": ["Slow", "Normal", "Fast", "Instant"], "default": 1.0,
 		"help": "How quickly dialogue types out."},
 	{"key": "battle_speed", "name": "Battle speed", "values": [1.0, 1.5, 2.0], "labels": ["Normal", "Fast", "Fastest"], "default": 1.0,

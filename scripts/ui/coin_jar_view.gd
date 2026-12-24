@@ -28,6 +28,7 @@ func _ready() -> void:
 
 func open() -> void:
 	visible = true
+	Audio.sfx("coins_fall")
 	row = 0
 	InputManager.push_mode(InputManager.Mode.MENU)
 	msg_label.text = "Reno: How many is fifty?\nLumi: It's written on them."
@@ -35,6 +36,7 @@ func open() -> void:
 
 
 func close() -> void:
+	Audio.sfx("ui_close")
 	visible = false
 	InputManager.pop_mode(InputManager.Mode.MENU)
 	closed.emit(jar.is_solved())
@@ -48,9 +50,11 @@ func _process(_delta: float) -> void:
 		close()
 	elif InputManager.just_pressed("move_down", m):
 		row = (row + 1) % _rows.size()
+		Audio.sfx("ui_move")
 		_refresh()
 	elif InputManager.just_pressed("move_up", m):
 		row = (row - 1 + _rows.size()) % _rows.size()
+		Audio.sfx("ui_move")
 		_refresh()
 	elif InputManager.just_pressed("confirm", m):
 		choose(_rows[row])
@@ -60,10 +64,12 @@ func _process(_delta: float) -> void:
 func choose(value: Variant) -> void:
 	if value is String:
 		jar.repour()
+		Audio.sfx("coins_fall")
 		msg_label.text = "You tip the coins back into the jar and start again."
 		_refresh()
 		return
 	var r := jar.add(int(value))
+	Audio.sfx({"none": "ui_error", "over": "coins_fall", "pile": "perfect", "solved": "perfect"}.get(r, "coin"))
 	match r:
 		"none":
 			msg_label.text = "There are no %d cent coins left." % value

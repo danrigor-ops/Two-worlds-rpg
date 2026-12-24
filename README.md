@@ -218,7 +218,7 @@ Each round, everyone acts once, fastest first. Commands are Attack, Skill (costs
 
 ## Options
 
-Open **Settings** on the title screen, **System > Options** in the menu, or press Esc while choosing a command in battle. There are settings for text speed, battle speed, wider or automatic timing, screen shake, flashes, controller rumble, the minimap, always running, diagonal movement, fullscreen and window size. They are saved per device, not per save file.
+Open **Settings** on the title screen, **System > Options** in the menu, or press Esc while choosing a command in battle. There are settings for music and sound effect volume, text speed, battle speed, wider or automatic timing, screen shake, flashes, controller rumble, the minimap, always running, diagonal movement, fullscreen and window size. They are saved per device, not per save file.
 
 ## Run the tests
 
@@ -241,6 +241,7 @@ The first command only needs running once after cloning. The tests check every m
 | `GameState` | `autoload/game_state.gd` | The one versioned game state: map, position, party, stats, wallet, items, quests, flags. Validates and migrates saves. |
 | `InputManager` | `autoload/input_manager.gd` | Keyboard, gamepad and touch share named actions. One mode owns input at a time and each press is consumed once, so closing a message can't also trigger something behind it. |
 | `Assets` | `autoload/assets.gd`, `assets/`, `scripts/art/` | Finds finished PNGs by file name. Missing ones get a generated placeholder. |
+| `Audio` | `autoload/audio.gd`, `content/audio.json`, `assets/music/`, `assets/sfx/` | Picks the tune for each map, battle and story scene, fades between them, and plays sound effects. |
 | `Options` | `autoload/options.gd`, `scripts/ui/options_menu.gd` | Player options, saved per device. |
 | UI | `scripts/ui/ui.gd`, `menu_list.gd`, `party_card.gd` | Shared frames, lists, bars and cards, drawn with the UI kit. |
 | Maps | `content/maps/*.json`, `scripts/exploration/map_data.gd` | Placeholder ASCII maps with spawns, two-way doors, NPCs and signs. Checked at boot and in tests. |
@@ -273,6 +274,30 @@ Save a PNG under the right name and the game uses it the next time it runs. Ther
 
 `<id>` is the character id from `content/asset_manifest.json` without `_overworld`. The font is a renamed Jersey 10 (SIL Open Font License, `assets/fonts/OFL.txt`), rescaled so its pixels land exactly at size 19.
 
+## Adding music and sounds
+
+All the music and sound effects are original, made by the scripts in `tools/audio/`. To swap one for your own, save it under the same name and the game uses it. A `.wav` or `.mp3` wins over the built-in `.ogg`, so there's no need to delete anything. Anything missing is simply silent.
+
+| File | What it is |
+|---|---|
+| `assets/music/<tune>.mp3` | A tune. It loops from the end straight back to the start, so trim any silence. `victory`, `defeat` and `chapter_end` play once. |
+| `assets/sfx/<sound>.wav` | A sound effect. |
+
+`content/audio.json` says which tune plays on which map, in which battle and in which story scene, and which sounds open a scene.
+
+| Tune | Where it plays |
+|---|---|
+| `title` | Title screen (the main theme) |
+| `village`, `forest` | Kampung Akar; the glade, roots and gate, and the flower sanctuary |
+| `town`, `station`, `veil_train`, `veil` | Sungai Melor and the bus; Bandar Senja; the Veil train; places beyond the Veil |
+| `river`, `kencana`, `grove`, `carnival`, `mountain` | Chapters 2, 3, 4, 6 and 7 |
+| `lantern_moon`, `archive`, `crossing`, `epilogue` | Chapters 8, 9 and 10, and the epilogue |
+| `tender` | Quiet story scenes |
+| `battle`, `boss`, `final_boss` | Fights |
+| `victory`, `defeat`, `chapter_end` | Short pieces that play once |
+
+To change a built-in tune, edit its notes in `tools/audio/songs.py` and run `python3 tools/audio/build.py <name>`. The instruments come from the FluidR3 sound font (MIT licence).
+
 ## Roadmap
 
 1. ✅ Foundation: screen, input, game state, asset manifest, boot and title
@@ -299,3 +324,4 @@ Save a PNG under the right name and the game uses it the next time it runs. Ther
 17. ✅ Chapter 10: Where Two Worlds Meet (two-stage finale, Promise Renewed)
 18. ✅ Epilogue: The First Train of Tomorrow (character epilogues, the duo boards another train)
 19. ✅ Visual refresh: 480x270 screen, UI kit, new battle screen, hit effects, options
+20. ✅ Music and sound effects: 23 original tunes, 59 sound effects, volume settings

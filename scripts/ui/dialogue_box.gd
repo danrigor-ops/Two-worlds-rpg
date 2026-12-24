@@ -10,6 +10,7 @@ signal event(name: String)   # story events the field handles (e.g. "prologue_en
 const CHARS_PER_SEC := 45.0
 const HISTORY_MAX := 50
 const LINES := 3
+const CHARS_PER_BLIP := 3
 const BOX := Rect2(8, 184, 464, 80)
 
 var history: Array[String] = []   # shown lines, newest last (for a future log screen)
@@ -28,6 +29,7 @@ var _queue: Array = []
 var _on_done := Callable()
 var _choices: Array = []
 var _typing := 0.0
+var _voice := 1.0            # how high this speaker's typing sounds; 0 is silent
 var _blink := 0.0
 
 
@@ -68,6 +70,7 @@ func is_open() -> bool:
 
 ## Plays a scene by id from content/dialogue.
 func play_scene(scene_id: String, on_done := Callable()) -> void:
+	Audio.start_scene(scene_id)
 	play(Dialogue.scene(scene_id), on_done)
 
 
@@ -104,6 +107,7 @@ func _advance() -> void:
 			return
 		if step.has("goto"):
 			# Shared lines: continue with another scene's steps.
+			Audio.start_scene(step["goto"])
 			var more := Dialogue.scene(step["goto"]).duplicate()
 			more.append_array(_queue)
 			_queue = more
@@ -113,7 +117,10 @@ func _advance() -> void:
 
 
 func _apply(step: Dictionary) -> void:
+	if step.has("item") or (step.has("key_item") and not GameState.has_key_item(step["key_item"])):
+		Audio.sfx("item_get")
 	if step.has("set_flag"):
+		Audio.flag_set(step["set_flag"])
 		GameState.set_flag(step["set_flag"])
 	if step.has("toggle_flag"):
 		GameState.set_flag(step["toggle_flag"], not GameState.get_flag(step["toggle_flag"]))
@@ -135,6 +142,7 @@ func _show_line(step: Dictionary) -> void:
 	var sp := Dialogue.speaker(step.get("speaker", "narrator"))
 	var who: String = sp.get("name", "")
 	_show_speaker(sp)
+	_voice = 0.0 if who == "" else 0.75 + float(posmod(who.hash(), 8)) * 0.08
 	name_label.text = who
 	name_tag.visible = who != ""
 	name_tag.size.x = maxf(64.0, UI.text_width(who) + 30.0)
@@ -224,15 +232,21 @@ func _process(delta: float) -> void:
 	var mode := InputManager.Mode.DIALOGUE
 	if choice_panel.visible:
 		if InputManager.just_pressed("move_down", mode):
+			Audio.sfx("ui_move")
 			choice_list.select((choice_list.index + 1) % _choices.size())
 		elif InputManager.just_pressed("move_up", mode):
+			Audio.sfx("ui_move")
 			choice_list.select(posmod(choice_list.index - 1, _choices.size()))
 		elif InputManager.just_pressed("confirm", mode):
+			Audio.sfx("ui_confirm")
 			choose(choice_list.index)
 		return
 	if text_label.visible_ratio < 1.0:
+		var shown := int(_typing)
 		_typing += delta * CHARS_PER_SEC * float(GameState.setting("text_speed"))
 		text_label.visible_characters = int(_typing)
+		if _voice > 0.0 and int(_typing) / CHARS_PER_BLIP > shown / CHARS_PER_BLIP:
+			Audio.sfx("text", 0.04, _voice)
 		if text_label.visible_characters >= text_label.get_total_character_count():
 			text_label.visible_ratio = 1.0
 	_blink += delta
@@ -241,6 +255,7 @@ func _process(delta: float) -> void:
 		if text_label.visible_ratio < 1.0:
 			text_label.visible_ratio = 1.0
 		else:
+			Audio.sfx("text_next")
 			_advance()
 
 
@@ -256,6 +271,7 @@ func choose(index: int) -> void:
 func _close() -> void:
 	visible = false
 	choice_panel.visible = false
+	Audio.end_scene()
 	InputManager.pop_mode(InputManager.Mode.DIALOGUE)
 	var cb := _on_done
 	_on_done = Callable()
