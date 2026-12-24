@@ -184,6 +184,7 @@
    "character": "veil_boat",
    "x": 20,
    "y": 23,
+   "prop": { "shift": [8, 64], "solid": [20, 23, 2, 1] },
    "facing": "up",
    "show_if_flag": "ch02_boat_called",
    "hide_if_flag": "ch02_undertow_calmed",
@@ -198,6 +199,7 @@
    "character": "paper_barge",
    "x": 21,
    "y": 23,
+   "prop": { "shift": [-8, 72], "solid": [20, 23, 2, 1] },
    "facing": "up",
    "show_if_flag": "chapter_03_unlocked",
    "talk": [

@@ -261,6 +261,7 @@ Save a PNG under the right name and the game uses it the next time it runs. Ther
 |---|---|---|
 | `assets/characters/<id>.png` | 128x40 | Four 32x40 frames: down, left, right, up, feet near the bottom. 128x160 adds walking steps, one row per step. |
 | `assets/characters/<id>_walk.png`, `<id>_run.png` | 128 x 40 per step | A hero's moving steps, one row per step. `python3 tools/walk_frames.py` draws them for Reno and Lumi from their standing pictures; run it again after replacing `reno.png` or `lumi.png`. |
+| `assets/props/<id>.png` | see below | One picture of something too big for a character frame: `lorry` 96x80, `veil_boat` 96x96, `paper_barge` 80x80. Cut out, with its lowest point on the bottom edge. The map file's `prop` entry sets its offset and the cells it fills. |
 | `assets/battle/<id>.png` | 96x96, bosses 160x160 | One pose, feet at the bottom centre. Heroes face left, enemies face right. |
 | `assets/portraits/<id>.png` | 64x64 | Head for party cards and small dialogue pictures. |
 | `assets/busts/<id>.png` | up to 192x160 | Transparent waist-up picture for dialogue. |

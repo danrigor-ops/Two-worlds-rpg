@@ -27,6 +27,8 @@ var _rest := 0.0
 var _still: Texture2D
 var _steps := {}         # "walk" / "run" -> sheet with one row per step
 var _shadow := true
+var _shift := Vector2.ZERO   # a large picture (a lorry, a boat) set off from its tile
+var _top := 0.0              # how far the "!" moves up for one
 
 
 func setup(id: String) -> void:
@@ -67,6 +69,21 @@ func setup(id: String) -> void:
 	alert.z_index = 6
 	add_child(alert)
 	_shadow = a.get("placeholder", {}).get("style", "") != "item"
+	_update_frame()
+
+
+## One large picture instead of four character frames. `shift` moves it away
+## from the tile where people talk to it; at zero it stands centred on the tile.
+func be_prop(picture: Texture2D, shift: Vector2) -> void:
+	_still = picture
+	_steps.clear()
+	_order = []
+	_frame_w = picture.get_width()
+	_frame_h = picture.get_height()
+	_shift = shift
+	_top = maxf(0.0, _frame_h - 40.0)
+	_shadow = false
+	sprite.offset = Vector2(0, 4.0 - _frame_h / 2.0) + shift
 	_update_frame()
 
 
@@ -148,7 +165,7 @@ func _process(delta: float) -> void:
 			y -= roundf(lift * 2.0)
 	_update_frame()
 	if alert.visible:
-		alert.position = Vector2(0, -48 + roundf(sin(_anim_time * 4.0) * 1.5))
+		alert.position = _shift + Vector2(0, -48 - _top + roundf(sin(_anim_time * 4.0) * 1.5))
 	if floats:
 		y += roundf(sin(_anim_time * 3.0) * 1.0) - 1.0
 	sprite.position = Vector2(0, y)

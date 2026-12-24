@@ -134,6 +134,7 @@
    "character": "lorry",
    "x": 22,
    "y": 26,
+   "prop": { "shift": [40, 0], "solid": [22, 25, 6, 2] },
    "facing": "up",
    "talk": [
     {

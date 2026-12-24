@@ -171,8 +171,7 @@ func load_map(map_id: String, spawn_name: String = "") -> void:
 			continue
 		if def.has("member") and GameState.has_member(def["member"]):
 			continue
-		var npc := _spawn_member(def.get("member", def.get("character", "")), MapData.cell_to_feet(def["cell"]), def.get("facing", "down"))
-		npcs.append({"node": npc, "def": def})
+		npcs.append(_spawn_npc(def))
 
 	for g in _glows:
 		g["node"].queue_free()
@@ -267,7 +266,7 @@ func _on_flag_changed(_flag: String, _value: Variant) -> void:
 		# Something revealed mid-scene (the lantern's keyhole) steps out.
 		if def.has("show_if_flag") and GameState.get_flag(def["show_if_flag"]) and not npcs.any(func(n: Dictionary) -> bool: return n["def"] == def) \
 				and not (def.has("hide_if_flag") and GameState.get_flag(def["hide_if_flag"])):
-			npcs.append({"node": _spawn_member(def.get("character", ""), MapData.cell_to_feet(def["cell"]), def.get("facing", "down")), "def": def})
+			npcs.append(_spawn_npc(def))
 	_update_alerts()
 
 
@@ -296,6 +295,31 @@ func _spawn_member(id: String, pos: Vector2, facing: String) -> PartyMember:
 	actors.add_child(m)
 	m.place_at(pos, facing)
 	return m
+
+
+## An NPC, or a large thing people talk to. "prop" in the map file gives a large
+## picture (assets/props/<id>.png) its shift in pixels and the cells it fills.
+## Without the picture the small stand-in is used and nothing is blocked.
+func _spawn_npc(def: Dictionary) -> Dictionary:
+	var id: String = def.get("member", def.get("character", ""))
+	var node := _spawn_member(id, MapData.cell_to_feet(def["cell"]), def.get("facing", "down"))
+	var npc := {"node": node, "def": def}
+	var picture := Assets.prop(id) if def.has("prop") else null
+	if picture:
+		node.be_prop(picture, Vector2(def["prop"]["shift"][0], def["prop"]["shift"][1]))
+		var s: Array = def["prop"]["solid"]
+		npc["solid"] = Rect2i(int(s[0]), int(s[1]), int(s[2]), int(s[3]))
+		var area := Rect2(npc["solid"].position * MapData.TILE, npc["solid"].size * MapData.TILE)
+		# One that arrives on top of the party must not trap them inside it.
+		if not members.values().any(func(m: PartyMember) -> bool: return area.grow(6).has_point(m.global_position)):
+			var body := StaticBody2D.new()
+			var shape := CollisionShape2D.new()
+			shape.shape = RectangleShape2D.new()
+			shape.shape.size = area.size
+			body.add_child(shape)
+			node.add_child(body)
+			body.global_position = area.get_center()
+	return npc
 
 
 # --- Frame loop --------------------------------------------------------------
@@ -393,7 +417,7 @@ func _interact() -> void:
 	var lead := leader()
 	var probe := lead.global_position + lead.facing_vector() * INTERACT_REACH + Vector2(0, -3)
 	for npc in npcs:
-		if npc["node"].global_position.distance_to(probe) <= INTERACT_REACH:
+		if npc["node"].global_position.distance_to(probe) <= INTERACT_REACH or _fills(npc, MapData.feet_to_cell(probe)):
 			_talk_to(npc)
 			return
 	var cell := MapData.feet_to_cell(probe)
@@ -561,9 +585,14 @@ func _root_grip(lead: PartyMember, crate: Vector2i) -> void:
 
 func _npc_at(cell: Vector2i) -> bool:
 	for npc in npcs:
-		if MapData.feet_to_cell(npc["node"].global_position) == cell:
+		if MapData.feet_to_cell(npc["node"].global_position) == cell or _fills(npc, cell):
 			return true
 	return false
+
+
+## Whether a large thing fills this cell.
+static func _fills(npc: Dictionary, cell: Vector2i) -> bool:
+	return npc.has("solid") and npc["solid"].has_point(cell)
 
 
 ## First entry whose conditions hold.
