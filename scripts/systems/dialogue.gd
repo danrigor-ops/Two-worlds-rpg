@@ -48,6 +48,33 @@ static func scene_ids() -> Array:
 	return _scenes.keys()
 
 
+## True if playing this scene now would set a new flag, hand something over or
+## start a quest: the person saying it has news (the "!" bubble).
+static func moves_story(id: String) -> bool:
+	return _steps_move(scene(id), 0)
+
+
+static func _steps_move(steps: Array, depth: int) -> bool:
+	for step: Dictionary in steps:
+		if not GameState.conditions_met(step):
+			continue
+		if step.has("set_flag") and not GameState.get_flag(step["set_flag"]):
+			return true
+		if step.has("join") or step.has("item"):
+			return true
+		if step.has("key_item") and not GameState.has_key_item(step["key_item"]):
+			return true
+		if step.has("quest") and GameState.quest_state(step["quest"]) == "locked":
+			return true
+		if step.has("choice"):
+			for o: Dictionary in step["choice"]:
+				if _steps_move(o.get("then", []), depth):
+					return true
+		if step.has("goto") and depth < 4 and _steps_move(scene(step["goto"]), depth + 1):
+			return true
+	return false
+
+
 ## Checks every scene's steps. Returns readable problems.
 static func validate() -> Array[String]:
 	_ensure_loaded()

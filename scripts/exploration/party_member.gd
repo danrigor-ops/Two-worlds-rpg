@@ -12,11 +12,14 @@ var member_id := ""
 var facing := "down"
 var floats := false
 var sprite: Sprite2D
+var alert: Sprite2D      # "!" bubble (see Exploration._update_alerts)
 var _frame_w := 32
 var _frame_h := 40
 var _order: Array = ["down", "left", "right", "up"]
 var _moving := false
 var _anim_time := 0.0
+var _rows := 1           # rows in the sheet; more than one means walking steps
+var _shadow := true
 
 
 func setup(id: String) -> void:
@@ -42,8 +45,27 @@ func setup(id: String) -> void:
 	sprite.region_enabled = true
 	sprite.centered = true
 	sprite.offset = Vector2((0.5 - float(a.get("origin_x", 0.5))) * _frame_w, (0.5 - float(a.get("origin_y", 0.95))) * _frame_h)
+	_rows = maxi(1, sprite.texture.get_height() / _frame_h)
 	add_child(sprite)
+	alert = Sprite2D.new()
+	alert.texture = Assets.ui("bubble_alert")
+	alert.visible = false
+	alert.z_index = 6
+	add_child(alert)
+	_shadow = a.get("placeholder", {}).get("style", "") != "item"
 	_update_frame()
+
+
+## A soft shadow under the feet keeps characters on the ground.
+func _draw() -> void:
+	if _shadow:
+		var dark := Color(0.04, 0.04, 0.12, 0.3)
+		draw_rect(Rect2(-8, -4, 16, 4), dark)
+		draw_rect(Rect2(-6, -5, 12, 6), dark)
+
+
+func set_alert(on: bool) -> void:
+	alert.visible = on
 
 
 func facing_vector() -> Vector2:
@@ -91,8 +113,12 @@ func follow_to(pos: Vector2) -> void:
 func _process(delta: float) -> void:
 	_anim_time += delta
 	var y := 0.0
-	if _moving and int(_anim_time * 8.0) % 2 == 0:
+	if _rows > 1:
+		_update_frame()
+	elif _moving and int(_anim_time * 8.0) % 2 == 0:
 		y -= 1.0
+	if alert.visible:
+		alert.position = Vector2(0, -48 + roundf(sin(_anim_time * 4.0) * 1.5))
 	if floats:
 		y += roundf(sin(_anim_time * 3.0) * 1.0) - 1.0
 	sprite.position = Vector2(0, y)
@@ -102,4 +128,5 @@ func _update_frame() -> void:
 	if sprite == null:
 		return
 	var i := maxi(0, _order.find(facing))
-	sprite.region_rect = Rect2(i * _frame_w, 0, _frame_w, _frame_h)
+	var step := int(_anim_time * 8.0) % _rows if _moving else 0
+	sprite.region_rect = Rect2(i * _frame_w, step * _frame_h, _frame_w, _frame_h)

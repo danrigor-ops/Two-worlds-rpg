@@ -9,14 +9,14 @@ const COLOR_LABEL := Color(0.96, 0.93, 0.82, 0.9)
 
 # name -> [center, radius, action, label]
 var buttons := {
-	"up": [Vector2(30, 112), 9.0, "move_up", "^"],
-	"down": [Vector2(30, 140), 9.0, "move_down", "v"],
-	"left": [Vector2(16, 126), 9.0, "move_left", "<"],
-	"right": [Vector2(44, 126), 9.0, "move_right", ">"],
-	"a": [Vector2(222, 122), 11.0, "confirm", "A"],
-	"b": [Vector2(200, 140), 9.0, "cancel", "B"],
-	"swap": [Vector2(200, 108), 8.0, "swap", "S"],
-	"menu": [Vector2(228, 12), 7.0, "menu", "M"],
+	"up": [Vector2(52, 184), 16.0, "move_up", "^"],
+	"down": [Vector2(52, 240), 16.0, "move_down", "v"],
+	"left": [Vector2(24, 212), 16.0, "move_left", "<"],
+	"right": [Vector2(80, 212), 16.0, "move_right", ">"],
+	"a": [Vector2(448, 206), 20.0, "confirm", "A"],
+	"b": [Vector2(408, 240), 16.0, "cancel", "B"],
+	"swap": [Vector2(404, 188), 14.0, "swap", "S"],
+	"menu": [Vector2(400, 20), 12.0, "menu", "M"],
 }
 var _touches := {}  # touch index -> button name
 
@@ -73,16 +73,16 @@ func release_all() -> void:
 func _button_at(pos: Vector2) -> String:
 	for name: String in buttons:
 		var b: Array = buttons[name]
-		if pos.distance_to(b[0]) <= b[1] + 3.0:
+		if pos.distance_to(b[0]) <= b[1] + 5.0:
 			return name
 	return ""
 
 
 func _draw() -> void:
-	var font := get_theme_default_font()
+	var font: Font = Assets.font
 	var held := _touches.values()
 	for name: String in buttons:
 		var b: Array = buttons[name]
 		draw_circle(b[0], b[1], COLOR_PRESSED if name in held else COLOR_FILL)
 		draw_arc(b[0], b[1], 0.0, TAU, 20, COLOR_LABEL, 1.0)
-		draw_string(font, b[0] + Vector2(-3, 3), b[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, COLOR_LABEL)
+		draw_string(font, b[0] + Vector2(-3, 5), b[3], HORIZONTAL_ALIGNMENT_LEFT, -1, Assets.FONT_SIZE, COLOR_LABEL)
