@@ -1,128 +1,124 @@
 extends Control
-## Title screen: New Game, Continue, Settings.
+## Title screen: New Game, Continue, Settings, Quit.
+## Uses assets/scenes/title.png as the picture when it exists.
 
 const MAIN := [
 	{"label": "New Game", "enabled": true, "note": "", "value": "new"},
 	{"label": "Continue", "enabled": true, "note": "No saves yet.", "value": "continue"},
+	{"label": "Settings", "enabled": true, "note": "", "value": "settings"},
+	{"label": "Quit", "enabled": true, "note": "", "value": "quit"},
 ]
 
 var ITEMS: Array = []
 
-var index := 0
-var _labels: Array[Label] = []
+var menu: MenuList
+var options: OptionsMenu
+var _panel: Panel
 var _note: Label
 var _fireflies: Array[ColorRect] = []
+var _heroes: Array[Node2D] = []
 var _time := 0.0
 
 
 func _ready() -> void:
 	InputManager.set_base_mode(InputManager.Mode.TITLE)
-	ITEMS = MAIN.duplicate(true)
-	ITEMS[1]["enabled"] = Saves.any_save()
-	var bg := ColorRect.new()
-	bg.color = Color("#1a1838")
-	bg.size = Vector2(240, 160)
-	add_child(bg)
-	for i in 14:
+	var picture := Assets.find_art("scenes", "title")
+	add_child(UI.backdrop(picture if picture else Assets.backdrop("KA-01"), 0.0 if picture else 0.15))
+	if picture == null:
+		_add_hero("reno", Vector2(84, 236))
+		_add_hero("lumi", Vector2(176, 226))
+	for i in 18:
 		var dot := ColorRect.new()
 		dot.color = Assets.UI_GOLD
-		dot.size = Vector2(1, 1)
+		dot.size = Vector2(2, 2)
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(dot)
 		_fireflies.append(dot)
+	var logo := TextureRect.new()
+	logo.texture = Assets.ui("logo")
+	logo.position = Vector2(18, 12)
+	add_child(logo)
 
-	var title := Label.new()
-	title.text = "TWO WORLDS"
-	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_color", Assets.UI_GOLD)
-	title.add_theme_color_override("font_outline_color", Color("#140f1c"))
-	title.add_theme_constant_override("outline_size", 3)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.position = Vector2(0, 22)
-	title.size = Vector2(240, 20)
-	add_child(title)
-	var sub := Label.new()
-	sub.text = "Prologue: The Great Escape"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.position = Vector2(0, 44)
-	sub.size = Vector2(240, 12)
-	add_child(sub)
-
-	for i in 5:
-		var l := Label.new()
-		l.position = Vector2(70, 66 + i * 11)
-		l.size = Vector2(150, 11)
-		l.mouse_filter = Control.MOUSE_FILTER_STOP
-		l.gui_input.connect(_on_item_input.bind(i))
-		add_child(l)
-		_labels.append(l)
-	_note = Label.new()
-	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_note.position = Vector2(0, 124)
-	_note.size = Vector2(240, 12)
-	_note.add_theme_color_override("font_color", Color("#9fb0d8"))
+	_panel = UI.panel("panel_menu", Rect2(300, 100, 164, 136))
+	add_child(_panel)
+	menu = MenuList.new()
+	menu.buttons = true
+	menu.centered = true
+	menu.gap = 5
+	_panel.add_child(menu)
+	_note = UI.outlined(UI.label(Rect2(270, 238, 206, 18), "", Assets.UI_SOFT, HORIZONTAL_ALIGNMENT_RIGHT))
 	add_child(_note)
-	var footer := Label.new()
-	footer.text = "Placeholder art. Z: select  X: back  F2: touch pad"
-	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	footer.position = Vector2(0, 146)
-	footer.size = Vector2(240, 12)
-	footer.add_theme_color_override("font_color", Color("#6f7aa8"))
-	add_child(footer)
-	_refresh()
+	add_child(UI.outlined(UI.label(Rect2(12, 246, 300, 20), "A 1960s Malaysian Fantasy RPG")))
+	options = OptionsMenu.new()
+	add_child(options)
+	_show(MAIN)
+
+
+func _add_hero(id: String, feet: Vector2) -> void:
+	var art := Assets.battle_sprite(id, "enemy", false)   # facing right, toward the menu
+	var s := Sprite2D.new()
+	s.texture = art["texture"]
+	s.region_enabled = true
+	s.region_rect = art["region"]
+	s.flip_h = art["flip"]
+	s.scale = Vector2.ONE * (3 if art["scale"] > 1 else 1)
+	s.position = feet - Vector2(0, art["region"].size.y * s.scale.y * 0.5)
+	s.set_meta("home", s.position)
+	add_child(s)
+	_heroes.append(s)
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	for i in _fireflies.size():
 		var f := _fireflies[i]
-		f.position = Vector2(fposmod(i * 37.0 + _time * (4 + i % 3), 240.0), 60.0 + sin(_time * 0.8 + i) * 50.0 + (i % 4) * 8).round()
-		f.modulate.a = 0.4 + 0.6 * absf(sin(_time * 1.5 + i * 1.7))
+		f.position = Vector2(fposmod(i * 57.0 + _time * (6 + i % 4), 480.0), 130.0 + sin(_time * 0.8 + i) * 80.0 + (i % 4) * 10).round()
+		f.modulate.a = 0.3 + 0.7 * absf(sin(_time * 1.5 + i * 1.7))
+	for i in _heroes.size():
+		_heroes[i].position = _heroes[i].get_meta("home") + Vector2(0, roundf(sin(_time * 2.0 + i * 1.3) * 2.0))
 	var mode := InputManager.Mode.TITLE
 	if InputManager.just_pressed("move_down", mode):
-		index = (index + 1) % ITEMS.size()
-		_refresh()
+		_select((menu.index + 1) % ITEMS.size())
 	elif InputManager.just_pressed("move_up", mode):
-		index = (index - 1 + ITEMS.size()) % ITEMS.size()
-		_refresh()
+		_select(posmod(menu.index - 1, ITEMS.size()))
 	elif InputManager.just_pressed("confirm", mode):
 		_activate()
 	elif InputManager.just_pressed("cancel", mode) and ITEMS[0]["value"] != "new":
 		_show(MAIN)
 
 
-func _on_item_input(event: InputEvent, i: int) -> void:
-	if i >= ITEMS.size():
-		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		index = i
-		_refresh()
-		_activate()
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and InputManager.current_mode() == InputManager.Mode.TITLE:
+		var i := menu.row_at(menu.get_global_transform().affine_inverse() * event.position)
+		if i >= 0:
+			_select(i)
+			_activate()
+
+
+func _select(i: int) -> void:
+	menu.select(i)
+	_note.text = ""
 
 
 func _show(items: Array) -> void:
 	ITEMS = items.duplicate(true)
 	if ITEMS[0]["value"] == "new":
 		ITEMS[1]["enabled"] = Saves.any_save()
-	index = 0
-	_refresh()
-
-
-func _refresh() -> void:
-	for i in _labels.size():
-		_labels[i].visible = i < ITEMS.size()
-		if i >= ITEMS.size():
-			continue
-		var item: Dictionary = ITEMS[i]
-		_labels[i].text = ("> " if i == index else "  ") + item["label"]
-		var c: Color = Assets.UI_GOLD if i == index else Assets.UI_TEXT
-		if not item["enabled"]:
-			c = c.darkened(0.45)
-		_labels[i].add_theme_color_override("font_color", c)
+		if OS.has_feature("web") or OS.has_feature("mobile"):
+			ITEMS.pop_back()
+	var wide: bool = ITEMS[0]["value"] != "new"
+	var h := ITEMS.size() * 27.0 + 23.0
+	_panel.size = Vector2(290 if wide else 164, h)
+	_panel.position = Vector2(464 - _panel.size.x, 236 - h)
+	menu.setup(Rect2(18, 14, _panel.size.x - 34, h - 24), 22)
+	menu.set_rows(ITEMS.map(func(it: Dictionary) -> Dictionary: return {"text": it["label"], "enabled": it["enabled"]}),
+		1 if not wide and ITEMS[1]["enabled"] else 0)
 	_note.text = ""
 
 
 func _activate() -> void:
-	var item: Dictionary = ITEMS[index]
+	var item: Dictionary = ITEMS[menu.index]
 	if not item["enabled"]:
 		_note.text = item["note"]
 		return
@@ -137,6 +133,10 @@ func _activate() -> void:
 					slots.append({"label": "%s  %s" % ["Auto" if slot == "auto" else "Slot " + slot, Saves.summary(slot)], "enabled": true, "note": "", "value": "slot:" + slot})
 			slots.append({"label": "Back", "enabled": true, "note": "", "value": "back"})
 			_show(slots)
+		"settings":
+			options.open()
+		"quit":
+			get_tree().quit()
 		"back":
 			_show(MAIN)
 		_:

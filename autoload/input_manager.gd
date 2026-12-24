@@ -8,7 +8,7 @@ extends Node
 
 signal mode_changed(new_mode: int, old_mode: int)
 
-enum Mode { BOOT, TITLE, EXPLORE, DIALOGUE, MENU, CUTSCENE, BATTLE, TRANSITION }
+enum Mode { BOOT, TITLE, EXPLORE, DIALOGUE, MENU, CUTSCENE, BATTLE, TRANSITION, OPTIONS }
 
 const KEYS := {
 	"move_up": [KEY_UP, KEY_W],

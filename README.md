@@ -1,12 +1,15 @@
 # Two Worlds
 
-A whimsical GBA-style pixel RPG set in 1963 Malaysia, built in **Godot 4**.
+A whimsical pixel-art RPG set in 1963 Malaysia, built in **Godot 4**.
 Spirit kids Reno and Lumi sneak out of Kampung Akar to see a human train.
 The first target is the 20 to 30 minute prologue, *The Great Escape*.
 
-All art in this build is **generated placeholder art**. The handover images are mood boards, not sprites.
+The interface, logo, map and first three portraits are finished art. Characters, maps and backdrops are still **generated placeholders** that get replaced one PNG at a time (see [Adding art](#adding-art)).
 
-![Root Square](docs/screenshots/root-square.png)
+![Title](docs/screenshots/new-title.png)
+![Dialogue](docs/screenshots/new-dialogue.png)
+![Battle](docs/screenshots/new-battle.png)
+![Map](docs/screenshots/new-map.png)
 
 ## Run it
 
@@ -21,7 +24,7 @@ All art in this build is **generated placeholder art**. The handover images are 
 | Move | Arrows or WASD | D-pad or left stick | On-screen D-pad |
 | Confirm / talk | Z, Enter, Space | A | A |
 | Cancel | X, Backspace | B | B |
-| Menu (Journal, Items, Party, System) | Esc or M | Start | M |
+| Menu (Party, Items, Equipment, Skills, Journal, Map, System) | Esc or M | Start | M |
 | Swap Reno and Lumi | C or Tab | Y | S |
 | Show the touch pad on desktop | F2 | | |
 
@@ -35,7 +38,7 @@ The touch pad shows itself on touch screens. On desktop, press F2 and click its 
 4. Walk around: Lumi follows on the exact path Reno walked. Press C to swap leaders.
 5. Take the north path to Elder's Hollow (KA-05) for Nenek Rimba's warning (P02).
 6. Take the east path to Root Market (KA-04). Bobo (P03) starts the parcel errand.
-7. Press Esc to open the Journal, Items and Party menu.
+7. Press Esc to open the menu. Up and down pick a page, right or A steps into it, left or B steps back. A "!" over someone means they have something new to say.
 8. Take the south path to the Training Glade (KA-06). It opens once you've heard Nenek and spoken to Bobo.
 9. Walk into the Leafling for the tutorial battle (P04). Press A as the ring closes: on your attacks for a stronger hit, and on the Leafling's Seed Toss to dodge.
 10. Bring the parcel back to Bobo for the lantern and two Dewdrop Candies.
@@ -212,14 +215,20 @@ Party rules from Chapter 3: up to three heroes fight; anyone else waits in reser
 
 Each round, everyone acts once, fastest first. Commands are Attack, Skill (costs MP), Guard (halves damage until your next turn and gives 2 MP) and Item. Timed presses within 80 ms of the cue are Perfect (1.5x), within 180 ms Good (1.2x). Dodging an enemy cue Perfectly avoids the hit; Good halves it. Losing restarts the battle from just before it began. HP and MP refill after each prologue battle.
 
+## Options
+
+Open **Settings** on the title screen, **System > Options** in the menu, or press Esc while choosing a command in battle. There are settings for text speed, battle speed, wider or automatic timing, screen shake, flashes, controller rumble, the minimap, diagonal movement, fullscreen and window size. They are saved per device, not per save file.
+
 ## Run the tests
 
 From this folder, with `godot` meaning your Godot 4.4+ executable:
 
 ```
 godot --headless --import
-godot --headless --script res://tests/run_tests.gd
+godot --headless --fixed-fps 60 --script res://tests/run_tests.gd
 ```
+
+`--fixed-fps 60` runs game time as fast as the computer can, so the whole suite takes seconds.
 
 The first command only needs running once after cloning. The tests check every map, spawn and door, the game state save format, input mode ownership, the follow trail, and a scripted walk through both maps. It exits with code 0 when everything passes.
 
@@ -227,26 +236,40 @@ The first command only needs running once after cloning. The tests check every m
 
 | Piece | Where | What it does |
 |---|---|---|
-| Pixel-perfect screen | `project.godot` | 240x160 world, scaled up by whole numbers only, nearest-neighbour filtering |
+| Pixel-perfect screen | `project.godot` | 480x270 screen, scaled up by whole numbers only (4x is 1080p), nearest-neighbour filtering |
 | `GameState` | `autoload/game_state.gd` | The one versioned game state: map, position, party, stats, wallet, items, quests, flags. Validates and migrates saves. |
 | `InputManager` | `autoload/input_manager.gd` | Keyboard, gamepad and touch share named actions. One mode owns input at a time and each press is consumed once, so closing a message can't also trigger something behind it. |
-| `Assets` | `autoload/assets.gd`, `content/asset_manifest.json` | Asset IDs with status. Missing files get a generated placeholder, so real art drops in by setting `path`. |
+| `Assets` | `autoload/assets.gd`, `assets/`, `scripts/art/` | Finds finished PNGs by file name. Missing ones get a generated placeholder. |
+| `Options` | `autoload/options.gd`, `scripts/ui/options_menu.gd` | Player options, saved per device. |
+| UI | `scripts/ui/ui.gd`, `menu_list.gd`, `party_card.gd` | Shared frames, lists, bars and cards, drawn with the UI kit. |
 | Maps | `content/maps/*.json`, `scripts/exploration/map_data.gd` | Placeholder ASCII maps with spawns, two-way doors, NPCs and signs. Checked at boot and in tests. |
 | Exploration | `scripts/exploration/` | Movement with collision, camera clamped to the map, Lumi following safe prior positions, swapping, doors with fades. |
 | Dialogue | `content/dialogue/*.json`, `scripts/ui/dialogue_box.gd` | Scenes as lists of steps: lines with name and portrait, up to three choices, and story steps (flags, items, party joins). NPCs pick a scene by story flags. |
 | Quests | `content/quests.json`, `autoload/quests.gd` | Quests move locked → active → completed → rewarded when story flags change. Each reward is granted once. |
-| Combat | `scripts/battle/combat.gd`, `scripts/battle/battle.gd`, `content/enemies.json`, `content/skills.json` | Rules (turn order, tokens, damage, timing windows) kept separate from the battle screen so they can be tested. |
+| Combat | `scripts/battle/`, `content/enemies.json`, `content/skills.json` | Rules (turn order, tokens, damage, timing windows) kept separate from the battle screen so they can be tested. |
 | Saves | `autoload/saves.gd` | Three slots plus autosave, written to a temporary file and then swapped in, with a checksum and full validation on load. |
-| Menu | `scripts/ui/pause_menu.gd` | Journal, Items (money shown as 1963 dollars and cents) and Party tabs. |
+| Menu | `scripts/ui/pause_menu.gd` | Party, Items, Equipment, Skills, Journal, Map and System pages. |
 
 Content files are marked `PLACEHOLDER` or `WORKING_PROPOSAL`, following the handover's status rules.
 
-## Adding real art later
+## Adding art
 
-Put a PNG under `assets/` and set its `path` in `content/asset_manifest.json`:
+Save a PNG under the right name and the game uses it the next time it runs. There is nothing to register, and anything missing keeps its placeholder.
 
-- Characters: one row of 32x40 frames in the order down, left, right, up, feet near the bottom.
-- Tiles: one row of 16x16 tiles in the index order from `content/tiles.json`.
+| File | Size | What it is |
+|---|---|---|
+| `assets/characters/<id>.png` | 128x40 | Four 32x40 frames: down, left, right, up, feet near the bottom. 128x160 adds walking steps, one row per step. |
+| `assets/battle/<id>.png` | 96x96, bosses 160x160 | One pose, feet at the bottom centre. Heroes face left, enemies face right. |
+| `assets/portraits/<id>.png` | 64x64 | Head for party cards and small dialogue pictures. |
+| `assets/busts/<id>.png` | up to 192x160 | Transparent waist-up picture for dialogue. |
+| `assets/tiles/<tile name>.png` | 16x16 | One tile, named as in `content/tiles.json`. |
+| `assets/maps/<MAP ID>.png` | 16 px per tile | A painting of a whole map. Crates, levers, gates and story changes are still drawn on top. |
+| `assets/backdrops/<region>.png` | 480x270 | Battle background. Regions are listed in `scripts/art/backdrop_painter.gd`. |
+| `assets/scenes/<name>.png` | 480x270 | `title`, `chapter_01` to `chapter_10`, `epilogue`, `world_map`, `team_<skill>`. |
+| `assets/icons/<item id>.png` | 16x16 | Item picture. |
+| `assets/ui/<name>.png` | | Interface pieces, made from the UI kit by `tools/import_ui_kit.py`. |
+
+`<id>` is the character id from `content/asset_manifest.json` without `_overworld`. The font is a renamed Jersey 10 (SIL Open Font License, `assets/fonts/OFL.txt`), rescaled so its pixels land exactly at size 19.
 
 ## Roadmap
 
@@ -273,3 +296,4 @@ Put a PNG under `assets/` and set its `path` in `content/asset_manifest.json`:
 16. ✅ Chapter 9: The Keeper of Forgotten Years (the Archive, the truth about 1951)
 17. ✅ Chapter 10: Where Two Worlds Meet (two-stage finale, Promise Renewed)
 18. ✅ Epilogue: The First Train of Tomorrow (character epilogues, the duo boards another train)
+19. ✅ Visual refresh: 480x270 screen, UI kit, new battle screen, hit effects, options

@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="Two Worlds"
-config/description="Prologue: The Great Escape. Godot 4 foundation with placeholder art."
+config/description="A 1960s Malaysian fantasy RPG."
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -18,13 +18,14 @@ InputManager="*res://autoload/input_manager.gd"
 Assets="*res://autoload/assets.gd"
 Quests="*res://autoload/quests.gd"
 Saves="*res://autoload/saves.gd"
+Options="*res://autoload/options.gd"
 
 [display]
 
-window/size/viewport_width=240
-window/size/viewport_height=160
+window/size/viewport_width=480
+window/size/viewport_height=270
 window/size/window_width_override=960
-window/size/window_height_override=640
+window/size/window_height_override=540
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"
 window/stretch/scale_mode="integer"

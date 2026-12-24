@@ -1,34 +1,58 @@
 extends Node
-## Asset manifest. Every asset has an ID; if its file is missing we generate a
-## clearly placeholder texture instead. Real art can be dropped in later by
-## setting "path" in content/asset_manifest.json, with no code changes.
+## Finds art. Finished PNGs are picked up by file name from assets/ (see
+## assets/README.md); anything missing gets a generated placeholder instead, so
+## art can arrive one file at a time with no code or manifest changes.
 
 const MANIFEST_PATH := "res://content/asset_manifest.json"
 const TILES_PATH := "res://content/tiles.json"
 const TILE := 16
 const STATUSES := ["PLACEHOLDER", "CONCEPT", "CANDIDATE", "APPROVED", "INTEGRATED", "TESTED"]
 
-# UI palette from the handover: deep-blue panels, cream text, gold highlight.
-const UI_PANEL := Color("#1d2b5a")
-const UI_TEXT := Color("#f4ecd2")
-const UI_GOLD := Color("#e8b84a")
+# UI palette, from the UI kit.
+const UI_INK := Color("#101220")
+const UI_TEXT := Color("#fafaf5")
+const UI_GOLD := Color("#ffe582")
+const UI_SOFT := Color("#b9c6e6")
+const UI_OFF := Color("#848c9e")
 
+const FONT_PATH := "res://assets/fonts/two_worlds_jersey.ttf"
+const FONT_SIZE := 19   # the font's own pixel grid; use whole multiples only
+
+## Stretch margins (left, top, right, bottom) of the frames in assets/ui/.
+const FRAMES := {
+	"panel_menu": [18, 26, 18, 14], "panel_dialogue": [18, 26, 18, 14], "panel_card": [14, 26, 14, 12],
+	"frame_portrait": [12, 12, 12, 12], "frame_minimap": [14, 14, 14, 14],
+	"name_tag": [14, 7, 14, 7], "message_bar": [14, 7, 14, 7], "location_tag": [14, 7, 14, 7],
+	"map_plaque": [10, 5, 10, 5], "button": [8, 4, 8, 4], "button_selected": [8, 4, 8, 4],
+	"button_disabled": [8, 4, 8, 4], "bar_frame": [5, 3, 5, 3], "boss_frame": [5, 3, 5, 3],
+}
+
+## Where finished art is looked for. Tests point this somewhere else.
+var art_root := "res://assets/"
+var font: Font
 var manifest: Dictionary = {}
 var tiles: Dictionary = {}
 var ui_theme: Theme
 var _textures := {}
 var _tileset: TileSet
+var _frames := {}
+var _found := {}   # art path -> Texture2D or null
 
 
 func _ready() -> void:
 	manifest = JsonUtil.load_dict(MANIFEST_PATH)
 	tiles = JsonUtil.load_dict(TILES_PATH).get("tiles", {})
+	font = load(FONT_PATH)
 	ui_theme = _build_theme()
 	get_tree().root.theme = ui_theme
 	# Controls under a CanvasLayer don't inherit the window theme, so also
 	# make the engine fallbacks match.
-	ThemeDB.fallback_font_size = 8
-	ThemeDB.get_default_theme().default_font_size = 8
+	ThemeDB.fallback_font = font
+	ThemeDB.fallback_font_size = FONT_SIZE
+	var base := ThemeDB.get_default_theme()
+	base.default_font = font
+	base.default_font_size = FONT_SIZE
+	base.set_constant("line_spacing", "Label", -3)
 
 
 func entry(asset_id: String) -> Dictionary:
@@ -66,13 +90,144 @@ func validate() -> Array[String]:
 	return e
 
 
+# --- Finished art by file name -------------------------------------------------
+
+## The picture at assets/<folder>/<id>.png, or null if it isn't there yet.
+func find_art(folder: String, id: String) -> Texture2D:
+	var path := "%s%s/%s.png" % [art_root, folder, id]
+	if not _found.has(path):
+		var tex: Texture2D = null
+		if ResourceLoader.exists(path):
+			tex = load(path)
+		elif FileAccess.file_exists(path):   # dropped in, but not imported by the editor yet
+			var img := Image.load_from_file(path)
+			if img:
+				tex = ImageTexture.create_from_image(img)
+		_found[path] = tex
+	return _found[path]
+
+
+## Forgets everything already looked up (tests, or after adding art).
+func refresh_art() -> void:
+	_found.clear()
+	_textures.clear()
+	_frames.clear()
+	_tileset = null
+
+
+## A UI picture: assets/ui/<name>.png, else a small painted stand-in.
+func ui(name: String) -> Texture2D:
+	var tex := find_art("ui", name)
+	if tex:
+		return tex
+	var key := "ui:" + name
+	if not _textures.has(key):
+		_textures[key] = ImageTexture.create_from_image(UiPainter.paint(name)) if UiPainter.has(name) else null
+	return _textures[key]
+
+
+## A stretchable UI frame, ready for draw_style_box or a Panel.
+func frame(name: String) -> StyleBox:
+	if not _frames.has(name):
+		var box := StyleBoxTexture.new()
+		box.texture = ui(name)
+		var m: Array = FRAMES[name]
+		for side in 4:
+			box.set_texture_margin(side, m[side])
+		_frames[name] = box
+	return _frames[name]
+
+
+## Character ids share art when the manifest gives them the same sheet
+## (elias_ep is Elias), so files are named after the sheet, not the id.
+func art_id(char_id: String) -> String:
+	return str(manifest.get("characters", {}).get(char_id, char_id)).trim_suffix("_overworld")
+
+
+## 64x64 head for cards and dialogue. The stand-in is the map sprite, enlarged.
+func portrait(char_id: String) -> Texture2D:
+	var tex := find_art("portraits", art_id(char_id))
+	if tex:
+		return tex
+	var key := "portrait:" + art_id(char_id)
+	if not _textures.has(key):
+		var a := character_entry(char_id)
+		if a.is_empty():
+			return null
+		var head := texture(manifest["characters"][char_id]).get_image().get_region(Rect2i(0, 0, 32, 32))
+		head.convert(Image.FORMAT_RGBA8)
+		head.resize(64, 64, Image.INTERPOLATE_NEAREST)
+		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		img.fill(Color("#24506a"))
+		img.blend_rect(head, Rect2i(0, 0, 64, 64), Vector2i.ZERO)
+		_textures[key] = ImageTexture.create_from_image(img)
+	return _textures[key]
+
+
+## Large transparent waist-up picture for dialogue, or null.
+func bust(char_id: String) -> Texture2D:
+	return find_art("busts", art_id(char_id))
+
+
+## Battle sprite: {"texture", "region", "scale", "flip"}. Heroes stand on the
+## right facing left; enemies on the left facing right. Battle art is drawn
+## that way round, so it is only flipped when someone fights on the other side
+## (Galen's trial). Without battle art the map sprite is enlarged.
+func battle_sprite(char_id: String, side: String, boss: bool) -> Dictionary:
+	var tex := find_art("battle", art_id(char_id))
+	if tex:
+		var drawn_as := "hero" if GameState.data.get("members", {}).has(char_id) else "enemy"
+		return {"texture": tex, "region": Rect2(Vector2.ZERO, tex.get_size()), "scale": 1, "flip": drawn_as != side}
+	var a := character_entry(char_id)
+	var order: Array = a.get("frame_order", ["down", "left", "right", "up"])
+	var fw := int(a.get("frame_width", 32))
+	var fh := int(a.get("frame_height", 40))
+	var facing := "left" if side == "hero" else "right"
+	return {"texture": texture(manifest["characters"][char_id]), "region": Rect2(order.find(facing) * fw, 0, fw, fh),
+		"scale": 3 if boss else 2, "flip": false}
+
+
+## A finished painting of a whole map, or null. It has to match the map's size
+## exactly, or walls and doors wouldn't line up with the picture.
+func map_painting(map_id: String, pixels: Vector2i) -> Texture2D:
+	var tex := find_art("maps", map_id)
+	if tex and Vector2i(tex.get_size()) != pixels:
+		push_warning("maps/%s.png should be %d x %d; using tiles" % [map_id, pixels.x, pixels.y])
+		return null
+	return tex
+
+
+## Battle backdrop for the region a map belongs to.
+func backdrop(map_id: String) -> Texture2D:
+	var region := BackdropPainter.region_for(map_id)
+	var tex := find_art("backdrops", region)
+	if tex:
+		return tex
+	var key := "backdrop:" + region
+	if not _textures.has(key):
+		_textures[key] = ImageTexture.create_from_image(BackdropPainter.paint(region))
+	return _textures[key]
+
+
+## 16x16 picture for an item.
+func item_icon(item_id: String) -> Texture2D:
+	var tex := find_art("icons", item_id)
+	return tex if tex else ui("icon_item")
+
+
 func texture(asset_id: String) -> Texture2D:
 	if _textures.has(asset_id):
 		return _textures[asset_id]
 	var a := entry(asset_id)
 	var tex: Texture2D
 	var path: String = a.get("path", "")
-	if path != "" and ResourceLoader.exists(path):
+	var found := find_art("characters", asset_id.trim_suffix("_overworld")) if a.get("kind") == "character_sheet" else null
+	if found and not _sheet_fits(found, a):
+		push_warning("%s.png should be %d pixels wide; using the placeholder" % [asset_id.trim_suffix("_overworld"), int(a["frame_width"]) * a["frame_order"].size()])
+		found = null
+	if found:
+		tex = found
+	elif path != "" and ResourceLoader.exists(path):
 		tex = load(path)
 	elif a.get("kind") == "character_sheet":
 		tex = ImageTexture.create_from_image(_make_character_sheet(a))
@@ -81,6 +236,11 @@ func texture(asset_id: String) -> Texture2D:
 		tex = ImageTexture.create_from_image(Image.create(16, 16, false, Image.FORMAT_RGBA8))
 	_textures[asset_id] = tex
 	return tex
+
+
+## A sheet has one frame per direction across; extra rows are walking steps.
+static func _sheet_fits(tex: Texture2D, a: Dictionary) -> bool:
+	return tex.get_width() == int(a["frame_width"]) * a["frame_order"].size() and tex.get_height() % int(a["frame_height"]) == 0
 
 
 # --- Tileset -----------------------------------------------------------------
@@ -96,7 +256,13 @@ func tileset() -> TileSet:
 	else:
 		var img := Image.create(TILE * count, TILE, false, Image.FORMAT_RGBA8)
 		for name: String in tiles:
-			_paint_tile(img, int(tiles[name]["index"]) * TILE, tiles[name])
+			var ox := int(tiles[name]["index"]) * TILE
+			_paint_tile(img, ox, tiles[name])
+			var art := find_art("tiles", name)
+			if art and art.get_size() == Vector2(TILE, TILE):
+				var piece := art.get_image()
+				piece.convert(Image.FORMAT_RGBA8)
+				img.blend_rect(piece, Rect2i(0, 0, TILE, TILE), Vector2i(ox, 0))
 		tex = ImageTexture.create_from_image(img)
 
 	var ts := TileSet.new()
@@ -160,6 +326,48 @@ func _paint_tile(img: Image, ox: int, def: Dictionary) -> void:
 			img.set_pixel(ox + 6, 2, acc)
 			img.set_pixel(ox + 11, 7, acc)
 			img.set_pixel(ox + 3, 12, acc)
+		"thatch":
+			for y in [0, 4, 8, 12]:
+				_rect(img, ox, y + 3, TILE, 1, acc)
+				for x in range((y / 2) % 4, TILE, 4):
+					_rect(img, ox + x, y, 1, 3, base.lightened(0.18) if x % 8 < 4 else acc.lightened(0.15))
+		"cottage":
+			for x in [0, 5, 10, 15]:
+				_rect(img, ox + x, 0, 1, TILE, acc)
+			_rect(img, ox, 0, TILE, 2, acc.darkened(0.3))
+			_rect(img, ox + 4, 5, 8, 7, acc.darkened(0.3))
+			_rect(img, ox + 5, 6, 6, 5, Color("#f7d774"))
+			_rect(img, ox + 7, 6, 1, 5, acc)
+		"cobble":
+			for y in [3, 7, 11, 15]:
+				_rect(img, ox, y, TILE, 1, acc)
+			for joint: Vector2i in [Vector2i(3, 0), Vector2i(10, 0), Vector2i(7, 4), Vector2i(14, 4), Vector2i(1, 8), Vector2i(9, 8), Vector2i(5, 12), Vector2i(12, 12)]:
+				_rect(img, ox + joint.x, joint.y, 1, 3, acc)
+				_rect(img, ox + joint.x + 1, joint.y, 1, 1, base.lightened(0.25))
+		"bark":
+			for x in [1, 5, 8, 12]:
+				_rect(img, ox + x, 0, 1, TILE, acc)
+			_rect(img, ox + 3, 2, 1, 8, base.lightened(0.2))
+			_rect(img, ox + 10, 6, 1, 9, base.lightened(0.2))
+			_rect(img, ox + 6, 11, 2, 3, acc)
+		"canopy":
+			for leaf: Vector2i in [Vector2i(0, 1), Vector2i(8, 0), Vector2i(4, 6), Vector2i(12, 7), Vector2i(1, 11), Vector2i(9, 12)]:
+				_rect(img, ox + leaf.x, leaf.y + 3, 4, 1, acc)
+				_rect(img, ox + leaf.x, leaf.y, 4, 3, base.lightened(0.12))
+				_rect(img, ox + leaf.x, leaf.y, 2, 1, base.lightened(0.35))
+		"great_root":
+			_rect(img, ox, 0, TILE, TILE, Color("#5d9e4b"))
+			_rect(img, ox + 1, 0, 14, 9, base)
+			_rect(img, ox, 5, 5, 8, base)
+			_rect(img, ox + 11, 5, 5, 8, base)
+			_rect(img, ox + 6, 9, 4, 4, acc)
+			for x in [2, 8, 13]:
+				_rect(img, ox + x, 0, 1, 9, acc)
+		"awning":
+			for x in [2, 10]:
+				_rect(img, ox + x, 0, 4, 14, acc)
+			_rect(img, ox, 0, TILE, 1, base.lightened(0.3))
+			_rect(img, ox, 14, TILE, 2, base.darkened(0.45))
 		"brick":
 			for y in [0, 4, 8, 12]:
 				_rect(img, ox, y, TILE, 1, acc)
@@ -602,14 +810,9 @@ static func _outline(img: Image) -> void:
 
 func _build_theme() -> Theme:
 	var t := Theme.new()
-	t.default_font_size = 8
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = UI_PANEL
-	panel.border_color = UI_GOLD
-	panel.set_border_width_all(1)
-	panel.set_corner_radius_all(3)
-	panel.set_content_margin_all(4)
-	t.set_stylebox("panel", "Panel", panel)
-	t.set_stylebox("panel", "PanelContainer", panel)
+	t.default_font = font
+	t.default_font_size = FONT_SIZE
+	t.set_stylebox("panel", "Panel", frame("panel_menu"))
 	t.set_color("font_color", "Label", UI_TEXT)
+	t.set_constant("line_spacing", "Label", -3)
 	return t

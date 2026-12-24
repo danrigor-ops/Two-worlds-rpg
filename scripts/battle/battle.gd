@@ -4,15 +4,27 @@ extends CanvasLayer
 ## The rules live in Combat; this script runs the turns, menus, timing cues
 ## and animation. A snapshot of GameState is taken first so a lost battle
 ## can be retried from exactly where it started.
+## BattleHud draws the interface, BattleSprite the fighters, BattleFx the sparks.
 
 signal ended(result: String)   # "win" or "escape"
 
 const ENEMIES_PATH := "res://content/enemies.json"
 const SKILLS_PATH := "res://content/skills.json"
 const CUE_LEAD_MS := 650.0
-const HERO_POS := {"reno": Vector2(64, 62), "lumi": Vector2(44, 88)}
-const HERO_SLOTS := [Vector2(66, 58), Vector2(46, 80), Vector2(26, 102)]   # three active heroes
-const ENEMY_POS := [Vector2(176, 74), Vector2(196, 50), Vector2(196, 96)]
+const FEET_HEROES := {   # by party size, front fighter first; heroes stand on the right
+	1: [Vector2(350, 176)],
+	2: [Vector2(338, 172), Vector2(412, 188)],
+	3: [Vector2(326, 162), Vector2(382, 178), Vector2(438, 192)],
+}
+const FEET_ENEMIES := {
+	1: [Vector2(190, 180)],
+	2: [Vector2(170, 158), Vector2(238, 184)],
+	3: [Vector2(150, 156), Vector2(200, 186), Vector2(256, 160)],
+}
+const FEET_BOSS := Vector2(196, 190)
+const FEET_SUMMON := Vector2(282, 190)
+## Fought like bosses, but not marked as one in enemies.json.
+const BIG := ["lost_luggage"]
 
 var combat := Combat.new()
 var encounter: Dictionary = {}
@@ -26,17 +38,20 @@ var speed := 1.0
 
 var _enemy_defs: Dictionary = {}
 var _skills: Dictionary = {}
-var _sprites := {}   # unit id -> Sprite2D
+var map_id := ""     # picks the backdrop
+
+var _sprites := {}   # unit id -> BattleSprite
+var _world: Node2D   # everything that shakes
 var _field: Node2D
-var _msg: Label
-var _hint: Label
-var _status: Label
-var _menu_panel: Panel
-var _menu_label: Label
+var _fx: BattleFx
+var _hud: BattleHud
+var _options: OptionsMenu
 var _ring: Node2D
+var _shake := 0.0
 var _menu_items: Array = []   # [{"text", "enabled", "value"}]
 var _menu_index := 0
 var _menu_open := false
+var _menu_title := ""
 var _cue_active := false
 var _cue_time_us := 0
 var _cue_result := ""
@@ -67,56 +82,45 @@ func start(id: String) -> void:
 # --- Setup -------------------------------------------------------------------
 
 func _build_ui() -> void:
-	var bg := ColorRect.new()
-	bg.color = Color("#2b4a3a")
-	bg.size = Vector2(240, 160)
-	add_child(bg)
-	var ground := ColorRect.new()
-	ground.color = Color("#3f6b45")
-	ground.position = Vector2(0, 40)
-	ground.size = Vector2(240, 66)
-	add_child(ground)
+	_world = Node2D.new()
+	add_child(_world)
+	var bg := Sprite2D.new()
+	bg.texture = Assets.backdrop(map_id if map_id != "" else str(GameState.data["map_id"]))
+	bg.centered = false
+	# A mirrored margin, so shaking never shows the edge of the picture.
+	bg.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+	bg.region_enabled = true
+	bg.region_rect = Rect2(-8, -8, 496, 286)
+	bg.position = Vector2(-8, -8)
+	_world.add_child(bg)
 	_field = Node2D.new()
 	_field.y_sort_enabled = true
-	add_child(_field)
+	_world.add_child(_field)
+	_fx = BattleFx.new()
+	_world.add_child(_fx)
 	_ring = preload("res://scripts/battle/cue_ring.gd").new()
 	_ring.visible = false
+	_ring.lead_ms = CUE_LEAD_MS
 	add_child(_ring)
-
-	var top := _panel(Vector2(4, 3), Vector2(232, 16))
-	add_child(top)
-	_msg = Label.new()
-	_msg.position = Vector2(4, 1)
-	top.add_child(_msg)
-	_hint = Label.new()
-	_hint.position = Vector2(6, 22)
-	_hint.size = Vector2(228, 20)
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.add_theme_color_override("font_color", Color("#f2d45c"))
-	_hint.add_theme_color_override("font_outline_color", Color("#140f1c"))
-	_hint.add_theme_constant_override("outline_size", 2)
-	add_child(_hint)
-
-	var bottom := _panel(Vector2(4, 108), Vector2(232, 48))
-	add_child(bottom)
-	_status = Label.new()
-	_status.position = Vector2(4, 1)
-	_status.add_theme_constant_override("line_spacing", -3)
-	bottom.add_child(_status)
-	_menu_panel = _panel(Vector2(140, 108), Vector2(96, 48))
-	add_child(_menu_panel)
-	_menu_label = Label.new()
-	_menu_label.position = Vector2(4, 1)
-	_menu_panel.add_child(_menu_label)
-	_menu_panel.visible = false
+	_hud = BattleHud.new()
+	add_child(_hud)
+	_options = OptionsMenu.new()
+	add_child(_options)
+	_open_curtain()
 
 
-func _panel(pos: Vector2, size: Vector2) -> Panel:
-	var p := Panel.new()
-	p.theme = Assets.ui_theme
-	p.position = pos
-	p.size = size
-	return p
+## Black bars slide apart as the battle begins.
+func _open_curtain() -> void:
+	for i in 9:
+		var bar := ColorRect.new()
+		bar.color = Color("#0a0d1c")
+		bar.position = Vector2(0, i * 30)
+		bar.size = Vector2(480, 30)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(bar)
+		var t := bar.create_tween()
+		t.tween_property(bar, "position:x", 480.0 if i % 2 else -480.0, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN).set_delay(i * 0.02)
+		t.tween_callback(bar.queue_free)
 
 
 func _setup_combat() -> void:
@@ -136,8 +140,9 @@ func _setup_combat() -> void:
 		hu["draws_fire"] = names.get(id, {}).get("draws_fire", false)
 		hu["counter"] = names.get(id, {}).get("counter", false)
 		heroes.append(hu)
-		var pos: Vector2 = HERO_POS.get(id, Vector2(54, 75)) if active.size() <= 2 else HERO_SLOTS[active.find(id)]
-		_add_sprite(id, id, pos, "right")
+		hu["char_id"] = id
+		hu["level"] = int(stats.get("level", 1))
+		_add_sprite(id, id, "hero", FEET_HEROES[clampi(active.size(), 1, 3)][active.find(id)])
 	var enemies: Array = []
 	var list: Array = encounter.get("enemies", [])
 	for i in list.size():
@@ -146,25 +151,83 @@ func _setup_combat() -> void:
 		var u := Combat.make_unit(uid, def["name"], "enemy", def["stats"])
 		u["def_id"] = list[i]
 		u["immune"] = def.get("immune", [])
+		u["char_id"] = def.get("character", list[i])
 		enemies.append(u)
-		_add_sprite(uid, def.get("character", list[i]), ENEMY_POS[i % ENEMY_POS.size()], "left")
+		var spot: Vector2 = FEET_BOSS if _is_boss(u) else FEET_ENEMIES[clampi(list.size(), 1, 3)][i % 3]
+		_add_sprite(uid, u["char_id"], "enemy", spot, _is_boss(u))
 	combat.setup(heroes, enemies)
+	_hud.set_heroes(heroes)
+	_hud_enemies()
 	_refresh_status()
 
 
-func _add_sprite(uid: String, char_id: String, pos: Vector2, facing: String) -> void:
-	var a := Assets.character_entry(char_id)
-	var s := Sprite2D.new()
-	s.texture = Assets.texture(Assets.manifest["characters"][char_id])
-	s.region_enabled = true
-	var order: Array = a.get("frame_order", ["down", "left", "right", "up"])
-	var fw := int(a.get("frame_width", 32))
-	var fh := int(a.get("frame_height", 40))
-	s.region_rect = Rect2(order.find(facing) * fw, 0, fw, fh)
-	s.offset = Vector2(0, -fh * 0.45)
-	s.position = pos
+func _is_boss(u: Dictionary) -> bool:
+	return u["side"] == "enemy" and not u.has("summoner") and (encounter.get("boss", false) or u.get("def_id", "") in BIG)
+
+
+func _add_sprite(uid: String, char_id: String, side: String, feet: Vector2, boss := false) -> void:
+	var s := BattleSprite.new().setup(char_id, side, boss, feet)
 	_field.add_child(s)
 	_sprites[uid] = s
+
+
+var _plates := {}   # enemy uid -> what the HUD shows for it
+
+
+func _hud_enemies() -> void:
+	var list: Array = []
+	for u in combat.side("enemy", false):
+		var plate: Dictionary = _plates.get(u["id"], {})
+		if plate.is_empty() or plate["unit"] != u or plate["sprite"] != _sprites[u["id"]]:
+			plate = {"unit": u, "sprite": _sprites[u["id"]], "boss": _is_boss(u)}
+			_plates[u["id"]] = plate
+		list.append(plate)
+	_hud.set_enemies(list)
+
+
+# --- Hits and effects (none of these are waited on) ---------------------------
+
+## Shows one hit landing: number, sparks, recoil, shake and rumble.
+func _show_hit(target: Dictionary, dmg: int, look: String, judgement := "miss") -> void:
+	var s: BattleSprite = _sprites[target["id"]]
+	var hero: bool = target["side"] == "hero"
+	if dmg <= 0:
+		s.dodge()
+		_fx.number(s.top() + Vector2(0, 14), "Dodge!", Color("#82e8ff"))
+		return
+	var share := float(dmg) / float(target["max_hp"])
+	var power := clampf(0.6 + share * 2.0 + (0.5 if judgement == "perfect" else 0.0), 0.6, 2.0)
+	_fx.burst(s.middle(), look, power)
+	var color := Color("#ff8a5c") if hero else (Color("#ffe582") if judgement == "perfect" else Color.WHITE)
+	_fx.number(s.middle() - Vector2(0, 8), str(dmg), color, judgement == "perfect" or share > 0.3)
+	s.hit(power)
+	shake(2.0 + 4.0 * power if judgement == "perfect" or hero else 1.5 * power)
+	if hero and _hud.cards.has(target["id"]):
+		_hud.cards[target["id"]].shake()
+	_refresh_status()
+	if target["hp"] <= 0:
+		_show_fall(target["id"])
+
+
+func _show_heal(target: Dictionary, amount: int, mp := false) -> void:
+	var s: BattleSprite = _sprites[target["id"]]
+	_fx.burst(s.middle(), "heal")
+	_fx.number(s.middle(), "+%d%s" % [amount, " MP" if mp else ""], Color("#82e8ff") if mp else Color("#9ff0a0"))
+	_refresh_status()
+
+
+func _show_fall(uid: String) -> void:
+	var s: BattleSprite = _sprites[uid]
+	if not s.down:
+		s.fall()
+		if s.side == "enemy":
+			_fx.motes(s.middle(), s.height * 0.35)
+
+
+func shake(power: float) -> void:
+	_shake = maxf(_shake, power)
+	if GameState.setting("rumble") and not Input.get_connected_joypads().is_empty():
+		Input.start_joy_vibration(0, clampf(power / 14.0, 0.0, 1.0), clampf(power / 10.0, 0.0, 1.0), 0.15)
 
 
 # --- Turn loop ---------------------------------------------------------------
@@ -179,6 +242,8 @@ func _run() -> void:
 			var u := combat.next_actor()
 			if u.is_empty():
 				break
+			_hud.actor_id = u["id"]
+			_acting = u
 			_refresh_status()
 			if u["side"] == "hero":
 				var escaped: bool = await _hero_turn(u)
@@ -192,15 +257,18 @@ func _run() -> void:
 				var pdmg := Combat.poison_damage(u)
 				u["hp"] = maxi(0, int(u["hp"]) - pdmg)
 				_log("%s poison %d" % [u["id"], pdmg])
+				_show_hit(u, pdmg, "poison")
 				await _say("%s takes %d poison damage." % [u["name"], pdmg])
 			Combat.tick_status(u)
+			_acting = {}
+			_hud.actor_id = ""
 			_refresh_status()
 			for e in combat.side("enemy"):
 				await _check_phase(e)
 			for e in combat.side("enemy"):
 				if e.has("summoner") and combat.unit(e["summoner"])["hp"] <= 0:
 					e["hp"] = 0
-					_sprites[e["id"]].modulate.a = 0.0
+					_show_fall(e["id"])
 					await _say("The %s flutters away." % e["name"])
 			var result := combat.outcome()
 			if _story_end_reached():
@@ -221,12 +289,12 @@ func _hero_turn(u: Dictionary) -> bool:
 		_tutorial_hint(u["id"] + "_turn")
 		var fogged := Combat.has_status(u, "fog")
 		if fogged:
-			_hint.text = "Memory Fog: %s can't remember any skills this turn." % u["name"]
+			_hud.hint("Memory Fog: %s can't remember any skills this turn." % u["name"])
 		var items := [
-			{"text": "Attack", "enabled": true, "value": "attack"},
-			{"text": "Skill", "enabled": not fogged and _can_afford_a_skill(u), "value": "skill"},
-			{"text": "Guard", "enabled": true, "value": "guard"},
-			{"text": "Item", "enabled": true, "value": "item"},
+			{"text": "Attack", "enabled": true, "value": "attack", "detail": "A plain hit. Press A as the ring closes for more damage."},
+			{"text": "Skill", "enabled": not fogged and _can_afford_a_skill(u), "value": "skill", "detail": "Stronger moves that cost MP."},
+			{"text": "Guard", "enabled": true, "value": "guard", "detail": "Halves damage until your next turn. +%d MP." % Combat.GUARD_MP},
+			{"text": "Item", "enabled": true, "value": "item", "detail": "Use something from the bag."},
 		]
 		for tid: String in _team:
 			var t: Dictionary = _team[tid]
@@ -234,9 +302,9 @@ func _hero_turn(u: Dictionary) -> bool:
 				continue
 			if u["id"] in t["users"] and t["users"].all(func(id: String) -> bool: return not combat.unit(id).is_empty()):
 				var team_ok: bool = combat.can_team(t["users"], int(t["mp_each"])) and not (t["users"] as Array).any(func(id: String) -> bool: return Combat.has_status(combat.unit(id), "fog"))
-				items.insert(2, {"text": t.get("short", "Team"), "enabled": team_ok, "value": "team:" + tid})
+				items.insert(2, {"text": t.get("short", "Team"), "enabled": team_ok, "value": "team:" + tid, "detail": "%s: both heroes act together. %d MP each." % [t["name"], int(t["mp_each"])]})
 		if encounter.get("can_escape", true):
-			items.append({"text": "Run", "enabled": true, "value": "run"})
+			items.append({"text": "Run", "enabled": true, "value": "run", "detail": "Leave the fight."})
 		var cmd: Variant = await _choose("%s's turn" % u["name"], items, false)
 		if str(cmd).begins_with("team:"):
 			var tdef: Dictionary = _team[str(cmd).trim_prefix("team:")]
@@ -254,7 +322,7 @@ func _hero_turn(u: Dictionary) -> bool:
 				for sid: String in _skills:
 					var sk: Dictionary = _skills[sid]
 					if sk["user"] == u["id"] and (not sk.has("requires_flag") or GameState.get_flag(sk["requires_flag"])):
-						opts.append({"text": "%s %dMP" % [sk["name"], sk["mp"]], "enabled": u["mp"] >= int(sk["mp"]), "value": sid})
+						opts.append({"text": sk["name"], "right": "%d MP" % int(sk["mp"]), "enabled": u["mp"] >= int(sk["mp"]), "value": sid, "detail": sk.get("text", "")})
 				var sid: Variant = await _choose("Skill", opts, true)
 				if sid == null:
 					continue
@@ -263,9 +331,9 @@ func _hero_turn(u: Dictionary) -> bool:
 				if sk["kind"] == "heal":
 					await _heal(u, sk)
 				elif sk.get("target", "one") == "all":
-					await _attack_all(u, sk["kind"], float(sk["mult"]), "%s uses %s!" % [u["name"], sk["name"]])
+					await _attack_all(u, sk["kind"], float(sk["mult"]), "%s uses %s!" % [u["name"], sk["name"]], sk.get("fx", "hit"))
 				else:
-					await _attack(u, sk["kind"], float(sk["mult"]), "%s uses %s!" % [u["name"], sk["name"]])
+					await _attack(u, sk["kind"], float(sk["mult"]), "%s uses %s!" % [u["name"], sk["name"]], sk.get("fx", "hit"))
 				return false
 			"guard":
 				combat.spend_token(u)
@@ -277,7 +345,7 @@ func _hero_turn(u: Dictionary) -> bool:
 				var opts := []
 				for iid: String in GameState.data["inventory"]:
 					if defs.get(iid, {}).has("heal_hp") or defs.get(iid, {}).has("heal_mp"):
-						opts.append({"text": "%s x%d" % [defs[iid]["name"], GameState.item_count(iid)], "enabled": true, "value": iid})
+						opts.append({"text": defs[iid]["name"], "right": "x%d" % GameState.item_count(iid), "icon": Assets.item_icon(iid), "enabled": true, "value": iid, "detail": defs[iid].get("text", "")})
 				if opts.is_empty():
 					await _say("No items to use.")
 					continue
@@ -295,8 +363,10 @@ func _hero_turn(u: Dictionary) -> bool:
 				target["mp"] = mini(target["max_mp"], before + mp)
 				var parts: Array[String] = []
 				if hp > 0:
+					_show_heal(target, healed)
 					parts.append("%d HP" % healed)
 				if mp > 0:
+					_show_heal(target, target["mp"] - before, true)
 					parts.append("%d MP" % (target["mp"] - before))
 				await _say("%s recovers %s!" % [target["name"], " and ".join(parts)])
 				return false
@@ -314,22 +384,21 @@ func _pick_target() -> Dictionary:
 		return foes[0]
 	var opts := []
 	for e in foes:
-		opts.append({"text": "%s %d/%d" % [e["name"], e["hp"], e["max_hp"]], "enabled": true, "value": e["id"]})
+		opts.append({"text": e["name"], "right": "%d/%d" % [e["hp"], e["max_hp"]], "enabled": true, "value": e["id"]})
 	var id: Variant = await _choose("Target", opts, false)
 	return combat.unit(str(id))
 
 
-func _attack(u: Dictionary, kind: String, mult: float, text: String) -> void:
+func _attack(u: Dictionary, kind: String, mult: float, text: String, look := "hit") -> void:
 	var target: Dictionary = await _pick_target()
 	combat.spend_token(u)
-	_msg.text = text
+	_hud.message(text)
 	_tutorial_hint("cue_attack")
-	var judgement: String = await _cue(_sprites[target["id"]].position + Vector2(0, -18), u["id"], target["id"])
+	var judgement: String = await _cue(target["id"], u["id"], kind == "physical")
 	var dmg := combat.hit(u, target, kind, mult, judgement)
+	_show_hit(target, dmg, look, judgement)
 	_log("%s -> %s %s %d" % [u["id"], target["id"], judgement, dmg])
-	await _say("%s %d damage!%s" % [_judgement_text(judgement), dmg, " (It's guarding.)" if target["guarding"] else ""])
-	if target["hp"] <= 0:
-		_sprites[target["id"]].modulate.a = 0.25
+	await _say("%s takes %d damage.%s" % [target["name"], dmg, " (It's guarding.)" if target["guarding"] else ""])
 
 
 ## Healing skills (Maris): MAG x mult HP to the weakest ally, or to everyone
@@ -348,38 +417,42 @@ func _heal(u: Dictionary, sk: Dictionary) -> void:
 		t["hp"] = mini(int(t["max_hp"]), before + amount)
 		parts.append("%s +%d" % [t["name"], int(t["hp"]) - before])
 		_log("%s heal %s %d" % [u["id"], t["id"], int(t["hp"]) - before])
+		_show_heal(t, int(t["hp"]) - before)
 	await _say("%s uses %s! %s HP." % [u["name"], sk["name"], ", ".join(parts)])
 
 
 ## Area skills (Ripple Echo): one cue, every standing enemy is hit.
-func _attack_all(u: Dictionary, kind: String, mult: float, text: String) -> void:
+func _attack_all(u: Dictionary, kind: String, mult: float, text: String, look := "hit") -> void:
 	combat.spend_token(u)
 	var foes := combat.side("enemy")
-	_msg.text = text
-	var judgement: String = await _cue(Vector2(186, 56), u["id"], foes[0]["id"])
+	_hud.message(text)
+	var judgement: String = await _cue(foes[foes.size() / 2]["id"], u["id"], false)
 	var parts: PackedStringArray = []
 	for t in foes:
 		var dmg := combat.hit(u, t, kind, mult, judgement)
 		_log("%s -> %s %s %d (all)" % [u["id"], t["id"], judgement, dmg])
-		parts.append("%s %d" % [t["name"], dmg])
-		if t["hp"] <= 0:
-			_sprites[t["id"]].modulate.a = 0.25
-	await _say("%s%s." % [(_judgement_text(judgement) + " ") if judgement != "miss" else "", ", ".join(parts)])
+		_show_hit(t, dmg, look, judgement)
+		parts.append("%s takes %d" % [t["name"], dmg])
+	await _say("%s." % ", ".join(parts))
 
 
 func _team_attack(t: Dictionary) -> void:
 	var users: Array = t["users"]
 	var target: Dictionary = await _pick_target()
 	combat.pay_team(users, int(t["mp_each"]))
+	_refresh_status()
+	await _cut_in(t)
 	var judgements: Array[String] = []
 	for i in int(t["cues"]):
-		_msg.text = "%s! (%d/%d)" % [t["name"], i + 1, int(t["cues"])]
-		judgements.append(await _cue(_sprites[target["id"]].position + Vector2(0, -18), users[i % users.size()], target["id"]))
+		_hud.message("%s! (%d/%d)" % [t["name"], i + 1, int(t["cues"])])
+		judgements.append(await _cue(target["id"], users[i % users.size()], true))
+		_fx.burst(_sprites[target["id"]].middle(), "cyclone", 1.0 if judgements[-1] == "miss" else 1.6)
+		_sprites[target["id"]].hit(0.6)
+		shake(4.0)
 	var dmg := combat.team_hit(users, target, float(t["mult"]), judgements)
 	_log("team %s %s %d" % [",".join(users), ",".join(judgements), dmg])
+	_show_hit(target, dmg, "cyclone", "perfect" if not "miss" in judgements else "good")
 	await _say("%s! %d damage!" % [t["name"], dmg])
-	if target["hp"] <= 0:
-		_sprites[target["id"]].modulate.a = 0.25
 
 
 ## Guardian Bloom: both heroes' turns, two cues. Shielded always applies;
@@ -387,19 +460,28 @@ func _team_attack(t: Dictionary) -> void:
 func _team_support(t: Dictionary) -> void:
 	var users: Array = t["users"]
 	combat.pay_team(users, int(t["mp_each"]))
+	_refresh_status()
+	await _cut_in(t)
 	var judgements: Array[String] = []
 	for i in int(t["cues"]):
-		_msg.text = "%s! (%d/%d)" % [t["name"], i + 1, int(t["cues"])]
+		_hud.message("%s! (%d/%d)" % [t["name"], i + 1, int(t["cues"])])
 		var who: String = users[i % users.size()]
-		judgements.append(await _cue(_sprites[who].position + Vector2(0, -18), who, who))
+		judgements.append(await _cue(who, who, false))
 	var pct := float(t.get("heal_pct_miss", 10)) if "miss" in judgements else float(t.get("heal_pct", 15))
 	var parts: PackedStringArray = []
 	for h in combat.side("hero"):
 		Combat.add_status(h, t.get("applies", "shielded"), int(t.get("turns", 2)), true)
 		var healed := combat.heal(h, roundi(h["max_hp"] * pct / 100.0))
+		_show_heal(h, healed)
 		parts.append("%s +%d HP" % [h["name"], healed])
 	_log("bloom %s %d%%" % [",".join(judgements), int(pct)])
 	await _say("%s! Shielded. %s" % [t["name"], ", ".join(parts)])
+
+
+func _cut_in(t: Dictionary) -> void:
+	var cut := CutIn.new()
+	add_child(cut)
+	await cut.play(_team.find_key(t), t["name"], t["users"], 1.3 / speed)
 
 
 ## Story bosses end at a threshold instead of being knocked out.
@@ -456,6 +538,10 @@ func _check_phase(u: Dictionary) -> void:
 	u.erase("charging")
 	var ph: Dictionary = phases[idx]
 	_log("phase %d" % idx)
+	_sprites[u["id"]].stop_charging()
+	_sprites[u["id"]].flash(Color("#e43636"), 0.5)
+	_fx.burst(_sprites[u["id"]].middle(), "dark", 2.0)
+	shake(7.0)
 	if ph.has("enter_text"):
 		await _say(ph["enter_text"])
 	if ph.has("teach_flag"):
@@ -466,7 +552,7 @@ func _check_phase(u: Dictionary) -> void:
 			h["mp"] = maxi(int(h["mp"]), int(ph["ensure_mp"]))
 		_refresh_status()
 	if ph.get("hint", "") == "cyclone":
-		_hint.text = "Choose Team: Spirit Cyclone uses both heroes' turns. Press A on all three rings!"
+		_hud.hint("Choose Team: Spirit Cyclone uses both heroes' turns. Press A on all three rings!")
 
 
 func _enemy_turn(u: Dictionary) -> void:
@@ -479,6 +565,7 @@ func _enemy_turn(u: Dictionary) -> void:
 	if u.has("charging"):
 		atk = u["charging"]
 		u.erase("charging")
+		_sprites[u["id"]].stop_charging()
 	else:
 		var attacks := _current_attacks(u)
 		# Moves cycle in order, starting again whenever a new phase begins,
@@ -489,11 +576,13 @@ func _enemy_turn(u: Dictionary) -> void:
 		if atk.get("telegraph", false):
 			# Telegraphed: announced now, lands on its next turn. Guard or dodge it.
 			u["charging"] = atk
+			_sprites[u["id"]].charging = true
 			_log("%s telegraph %s" % [u["id"], atk["name"]])
 			await _say(atk.get("telegraph_text", "%s is getting ready to use %s!" % [u["name"], atk["name"]]))
 			return
 	if atk.get("guard", false):
 		combat.guard(u)
+		_refresh_status()
 		_log("%s guard" % u["id"])
 		await _say("%s uses %s! It braces itself." % [u["name"], atk["name"]])
 		return
@@ -511,29 +600,30 @@ func _enemy_turn(u: Dictionary) -> void:
 			if h.get("draws_fire", false):
 				targets = [h]
 	var aim: Dictionary = targets[0]
-	_msg.text = "%s uses %s%s!" % [u["name"], atk["name"], "" if targets.size() > 1 else " on " + aim["name"]]
+	_hud.message("%s uses %s%s!" % [u["name"], atk["name"], "" if targets.size() > 1 else " on " + aim["name"]])
 	if atk.get("kind", "") == "status":
 		var landed := Combat.add_status(aim, atk["applies"], int(atk.get("turns", 1)))
+		_fx.burst(_sprites[aim["id"]].middle(), "dark")
+		_refresh_status()
 		_log("%s -> %s status %s" % [u["id"], aim["id"], atk["applies"]])
 		await _say("%s %s" % [aim["name"], STATUS_TEXT.get(atk["applies"], "is affected!") if landed else "isn't affected."])
 		return
 	_tutorial_hint("cue_dodge")
-	var judgement: String = await _cue(_sprites[aim["id"]].position + Vector2(0, -18), u["id"], aim["id"])
+	var judgement: String = await _cue(aim["id"], u["id"], atk["kind"] == "physical" and targets.size() == 1)
 	var parts: PackedStringArray = []
 	for target: Dictionary in targets:
 		var dmg := combat.hit(u, target, atk["kind"], float(atk["mult"]), "miss", judgement)
 		_log("%s -> %s dodge:%s %d" % [u["id"], target["id"], judgement, dmg])
 		parts.append("%s dodged" % target["name"] if dmg == 0 else "%s takes %d" % [target["name"], dmg])
-		if target["hp"] <= 0:
-			_sprites[target["id"]].modulate.a = 0.35
-		elif dmg > 0 and atk.has("applies") and Combat.add_status(target, atk["applies"], int(atk.get("turns", 1))):
+		_show_hit(target, dmg, "hit" if atk["kind"] == "physical" else "dark")
+		if target["hp"] > 0 and dmg > 0 and atk.has("applies") and Combat.add_status(target, atk["applies"], int(atk.get("turns", 1))):
 			parts.append("%s %s" % [target["name"], STATUS_TEXT.get(atk["applies"], "")])
 		if target["hp"] > 0 and target.get("counter", false) and atk["kind"] == "physical" and u["hp"] > 0:
 			var cdmg := combat.hit(target, u, "physical", COUNTER_MULT, "miss")
 			_log("%s counter %s %d" % [target["id"], u["id"], cdmg])
 			parts.append("%s counters for %d" % [target["name"], cdmg])
+			_show_hit(u, cdmg, "stone")
 			if u["hp"] <= 0:
-				_sprites[u["id"]].modulate.a = 0.25
 				break
 	await _say(("Half dodged! " if judgement == "good" else "") + ", ".join(parts) + ".")
 
@@ -572,6 +662,7 @@ func _summon(u: Dictionary, def_id: String) -> void:
 	var uid := "%s_s%d" % [def_id, combat.round_number]
 	var m := Combat.make_unit(uid, def["name"], "enemy", def["stats"])
 	m["def_id"] = def_id
+	m["char_id"] = def.get("character", def_id)
 	m["summoner"] = u["id"]
 	m["no_xp"] = true
 	m["token"] = false
@@ -579,7 +670,10 @@ func _summon(u: Dictionary, def_id: String) -> void:
 	combat.units.append(m)
 	if _sprites.has(uid):
 		_sprites[uid].queue_free()
-	_add_sprite(uid, def.get("character", def_id), ENEMY_POS[1], "left")
+	_add_sprite(uid, m["char_id"], "enemy", FEET_SUMMON)
+	_sprites[uid].appear()
+	_fx.burst(_sprites[uid].middle(), "dark")
+	_hud_enemies()
 	_log("%s summon %s" % [u["id"], def_id])
 	await _say("%s calls a %s!" % [u["name"], def["name"]])
 	_refresh_status()
@@ -602,6 +696,8 @@ func _lowest_mp_hero() -> Dictionary:
 
 
 func _win() -> void:
+	for h in combat.side("hero"):
+		_sprites[h["id"]].hop()
 	var xp := 0
 	for e in combat.side("enemy", false):
 		if not e.get("no_xp", false):
@@ -637,27 +733,30 @@ func _end(result: String) -> void:
 
 # --- Timing cues -------------------------------------------------------------
 
-## Moves the attacker toward the target and shows the ring. Resolves on the
-## first press (one input per cue) or when the window has passed.
-func _cue(pos: Vector2, attacker_id: String, _target_id: String) -> String:
-	var sprite: Sprite2D = _sprites[attacker_id]
-	var home := sprite.position
-	var t := create_tween()
-	t.tween_property(sprite, "position", home.lerp(pos + Vector2(0, 18), 0.6), 0.3 / speed)
+## Moves the attacker toward the target and shows the ring over it. Resolves on
+## the first press (one input per cue) or when the window has passed.
+## close: run in for a physical hit; otherwise step forward and cast.
+func _cue(target_id: String, attacker_id: String, close: bool) -> String:
+	var attacker: BattleSprite = _sprites[attacker_id]
+	var target: BattleSprite = _sprites[target_id]
+	var t := attacker.lunge(target.home, close, 0.3 / speed) if attacker != target else null
 	if auto_judge != "":
-		await t.finished
+		if t:
+			await t.finished
+		else:
+			await get_tree().create_timer(0.2 / speed).timeout
 		_cue_result = auto_judge
 	else:
-		_ring.position = pos
+		_ring.position = target.middle().round()
+		_ring.window = float(GameState.setting("timing_window_scale"))
 		_ring.progress = 0.0
 		_ring.visible = true
 		_cue_time_us = Time.get_ticks_usec() + int(CUE_LEAD_MS * 1000.0)
 		_cue_active = true
 		_cue_result = await _cue_done
 		_ring.visible = false
-	var back := create_tween()
-	back.tween_property(sprite, "position", home, 0.2 / speed)
-	await back.finished
+	_hud.banner(_cue_result)
+	attacker.go_home(0.2 / speed)
 	return _cue_result
 
 
@@ -669,10 +768,6 @@ func _resolve_cue(press_us: int) -> void:
 	_cue_done.emit(Combat.judge((press_us - _cue_time_us) / 1000.0, scale))
 
 
-func _judgement_text(j: String) -> String:
-	return {"perfect": "PERFECT!", "good": "Good!", "miss": ""}[j]
-
-
 # --- Menus and messages ------------------------------------------------------
 
 func _choose(title: String, items: Array, can_back: bool) -> Variant:
@@ -682,33 +777,29 @@ func _choose(title: String, items: Array, can_back: bool) -> Variant:
 		_menu_index += 1
 	if _menu_index >= items.size():
 		_menu_index = 0
-	_msg.text = title
-	_menu_panel.size.y = 6 + 10 * items.size()
-	_menu_panel.position.y = 156 - _menu_panel.size.y
+	_menu_title = title
 	_menu_open = true
 	_menu_back_allowed = can_back
 	_refresh_menu()
 	var v: Variant = await _menu_done
 	_menu_open = false
-	_menu_panel.visible = false
+	_hud.close_menu()
 	return v
 
 
 var _menu_back_allowed := false
+var _acting: Dictionary = {}   # whose turn it is
 
 
 func _refresh_menu() -> void:
-	_menu_panel.visible = true
-	var lines: PackedStringArray = []
-	for i in _menu_items.size():
-		var it: Dictionary = _menu_items[i]
-		lines.append(("> " if i == _menu_index else "  ") + it["text"] + ("" if it["enabled"] else " (x)"))
-	_menu_label.text = "\n".join(lines)
-	_menu_label.add_theme_constant_override("line_spacing", -2)
+	_hud.open_menu(_menu_items, _menu_index)
+	var it: Dictionary = _menu_items[_menu_index]
+	_hud.message("%s   %s" % [_menu_title, it.get("detail", "")])
+	_hud.target_id = it["value"] if _menu_title == "Target" else ""
 
 
 func _say(text: String, wait_confirm := false) -> void:
-	_msg.text = text
+	_hud.message(text)
 	if wait_confirm and auto_judge == "":
 		await _confirmed
 	else:
@@ -717,7 +808,7 @@ func _say(text: String, wait_confirm := false) -> void:
 
 func _tutorial_hint(key: String) -> void:
 	if not encounter.get("tutorial", false):
-		_hint.text = ""
+		_hud.hint("")
 		return
 	var hints := {
 		"reno_turn": "Tutorial: choose Attack.",
@@ -725,49 +816,44 @@ func _tutorial_hint(key: String) -> void:
 		"cue_dodge": "Watch out! Press A as the ring closes to dodge.",
 		"lumi_turn": "Tutorial: try Lumi's Echo Spark under Skill.",
 	}
-	_hint.text = hints.get(key, "") if not _hints_shown.has(key) else ""
+	_hud.hint(hints.get(key, "") if not _hints_shown.has(key) else "")
 	_hints_shown[key] = true
 
 
 func _refresh_status() -> void:
-	var lines: PackedStringArray = []
-	var heroes := combat.side("hero", false)
-	for h in heroes:
-		lines.append("%s%s  HP %d/%d  MP %d/%d" % [h["name"], _tags(h), h["hp"], h["max_hp"], h["mp"], h["max_mp"]])
-	var foes := combat.side("enemy", false).filter(func(e: Dictionary) -> bool: return e["hp"] > 0 or not e.has("summoner"))
-	if heroes.size() >= 3:
-		# Three heroes: the foes share one line.
-		lines.append("  ".join(foes.slice(0, 2).map(func(e: Dictionary) -> String: return "%s%s %d" % [e["name"], _tags(e), e["hp"]])))
-	else:
-		for e: Dictionary in foes.slice(0, 2):
-			lines.append("%s%s  HP %d/%d" % [e["name"], _tags(e), e["hp"], e["max_hp"]])
-	_status.text = "\n".join(lines)
-
-
-static func _tags(u: Dictionary) -> String:
-	var t := " [G]" if u["guarding"] else ""
-	for k: String in u["status"]:
-		t += " [%s]" % {"slow": "Slow", "shielded": "Shield", "fog": "Fog", "soaked": "Soak", "poison": "Psn"}.get(k, k)
-	return t
+	var order: Array = combat.upcoming()
+	if not _acting.is_empty() and _acting["hp"] > 0:
+		order.push_front(_acting)
+	_hud.refresh(combat.side("hero", false), order)
 
 
 func _log(s: String) -> void:
 	battle_log.append(s)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _shake > 0.0:
+		_shake = maxf(0.0, _shake - delta * 24.0)
+		var k := _shake * float(GameState.setting("screen_shake"))
+		_world.position = (Vector2(randf_range(-k, k), randf_range(-k, k)) * 0.7).clampf(-8.0, 8.0).round()
 	var mode := InputManager.Mode.BATTLE
 	if _cue_active:
 		_ring.progress = 1.0 - (_cue_time_us - Time.get_ticks_usec()) / (CUE_LEAD_MS * 1000.0)
-		if InputManager.just_pressed("confirm", mode):
+		if GameState.setting("auto_timing"):
+			if Time.get_ticks_usec() >= _cue_time_us:
+				_cue_active = false
+				_cue_done.emit("good")
+		elif InputManager.just_pressed("confirm", mode):
 			_resolve_cue(Time.get_ticks_usec())
 		elif Time.get_ticks_usec() > _cue_time_us + int(Combat.GOOD_MS * 1000.0 * float(GameState.setting("timing_window_scale"))):
 			_resolve_cue(Time.get_ticks_usec())
 		return
 	if _menu_open:
-		if InputManager.just_pressed("move_down", mode):
+		if InputManager.just_pressed("menu", mode):
+			_options.open()
+		elif InputManager.just_pressed("move_down", mode) or _menu_title == "Target" and InputManager.just_pressed("move_right", mode):
 			_move_menu(1)
-		elif InputManager.just_pressed("move_up", mode):
+		elif InputManager.just_pressed("move_up", mode) or _menu_title == "Target" and InputManager.just_pressed("move_left", mode):
 			_move_menu(-1)
 		elif InputManager.just_pressed("confirm", mode):
 			var it: Dictionary = _menu_items[_menu_index]

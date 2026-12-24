@@ -4,13 +4,14 @@ extends Node2D
 const SPEED := 72.0
 const FADE_TIME := 0.25
 const INTERACT_REACH := 12.0
-const CAMERA_LIFT := Vector2(0, -12)
+const CAMERA_LIFT := Vector2(0, -16)
 const MAX_LEAP := 2        # Leaf Leap clears up to this many pit tiles
 const MAX_FLOAT := 4       # Gentle Float (Lumi, Chapter 1) crosses wider gaps
 const LEAP_TIME := 0.4
 
 var map: MapData
 var tilemap: TileMapLayer
+var painted_walls: TileMapLayer   # never drawn: keeps tiles under a painting solid
 var actors: Node2D
 var camera: Camera2D
 var dialogue: DialogueBox
@@ -18,7 +19,11 @@ var menu: PauseMenu
 var shop: ShopMenu
 var coin_jar: CoinJarView
 var fade: ColorRect
+var location_tag: Panel
 var map_label: Label
+var minimap: Minimap
+var hud_layer: CanvasLayer
+var painting: Sprite2D           # assets/maps/<ID>.png, drawn instead of the tiles
 var members := {}           # member id -> PartyMember (in the party)
 var npcs: Array[Dictionary] = []   # {"node": PartyMember, "def": Dictionary}
 var _notices: Array[String] = []
@@ -37,10 +42,19 @@ var _glows: Array = []   # [{"node": ColorRect, "cell": Vector2i, "obj": Diction
 
 func _ready() -> void:
 	InputManager.set_base_mode(InputManager.Mode.EXPLORE)
+	painting = Sprite2D.new()
+	painting.name = "Painting"
+	painting.centered = false
+	add_child(painting)
 	tilemap = TileMapLayer.new()
 	tilemap.name = "Ground"
 	tilemap.tile_set = Assets.tileset()
 	add_child(tilemap)
+	painted_walls = TileMapLayer.new()
+	painted_walls.name = "PaintedWalls"
+	painted_walls.tile_set = tilemap.tile_set
+	painted_walls.visible = false
+	add_child(painted_walls)
 	actors = Node2D.new()
 	actors.name = "Actors"
 	actors.y_sort_enabled = true
@@ -52,12 +66,17 @@ func _ready() -> void:
 	var hud := CanvasLayer.new()
 	hud.layer = 5
 	add_child(hud)
-	map_label = Label.new()
-	map_label.theme = Assets.ui_theme
-	map_label.position = Vector2(4, 3)
-	map_label.add_theme_color_override("font_outline_color", Color("#140f1c"))
-	map_label.add_theme_constant_override("outline_size", 2)
-	hud.add_child(map_label)
+	location_tag = UI.panel("location_tag", Rect2(8, 6, 160, 28))
+	hud.add_child(location_tag)
+	var pin := TextureRect.new()
+	pin.texture = Assets.ui("icon_location")
+	pin.position = Vector2(2, -2)
+	location_tag.add_child(pin)
+	map_label = UI.label(Rect2(32, 3, 300, 20))
+	location_tag.add_child(map_label)
+	minimap = Minimap.new()
+	hud.add_child(minimap)
+	hud_layer = hud
 	dialogue = DialogueBox.new()
 	add_child(dialogue)
 	dialogue.event.connect(_on_story_event)
@@ -77,7 +96,7 @@ func _ready() -> void:
 	add_child(fade_layer)
 	fade = ColorRect.new()
 	fade.color = Color.BLACK
-	fade.size = Vector2(240, 160)
+	fade.size = UI.SCREEN
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fade.modulate.a = 0.0
 	fade_layer.add_child(fade)
@@ -122,15 +141,20 @@ func load_map(map_id: String, spawn_name: String = "") -> void:
 	map.apply_overrides(GameState.get_flag)
 
 	_apply_tint()
+	painting.texture = Assets.map_painting(map_id, map.pixel_size())
 	tilemap.clear()
+	painted_walls.clear()
 	for y in map.height:
 		for x in map.width:
 			_paint_cell(Vector2i(x, y))
+	minimap.set_map(map)
+	# The view stops at the map's edges. A room smaller than the screen sits in the middle.
 	var px := map.pixel_size()
-	camera.limit_left = 0
-	camera.limit_top = 0
-	camera.limit_right = px.x
-	camera.limit_bottom = px.y
+	var spare := ((Vector2i(UI.SCREEN) - px) / 2).max(Vector2i.ZERO)
+	camera.limit_left = -spare.x
+	camera.limit_top = -spare.y
+	camera.limit_right = px.x + spare.x
+	camera.limit_bottom = px.y + spare.y
 
 	var start := _pick_start(spawn_name)
 	var pos := MapData.cell_to_feet(start["cell"])
@@ -171,8 +195,10 @@ func load_map(map_id: String, spawn_name: String = "") -> void:
 	camera.global_position = pos + CAMERA_LIFT
 	camera.reset_smoothing()
 	map_label.text = map.name
-	map_label.visible = true
-	_label_time = 2.0
+	location_tag.size.x = UI.text_width(map.name) + 50.0
+	location_tag.visible = true
+	_label_time = 4.0
+	_update_alerts()
 
 
 ## The closest walkable cell (feet position) to a cell that just flooded.
@@ -197,13 +223,23 @@ func _apply_tint() -> void:
 		_tint.color = Color(map.tint) if on else Color.WHITE
 
 
-## Saved tile if it is still valid, else the named spawn, else "start".
+## Over a painted map only the things that change during play are drawn as
+## tiles: crates, levers, gates, and anything a story flag swaps in.
 func _paint_cell(cell: Vector2i) -> void:
-	var idx := Assets.tile_index(map.tile_name(cell))
+	var name := map.tile_name(cell)
+	var idx := Assets.tile_index(name)
+	var covered: bool = painting.texture != null and name == map.base_tile_name(cell) \
+			and not map.movables.has(cell) and not MapData.tile_defs().get(name, {}).get("over_painting", false)
+	tilemap.erase_cell(cell)
+	painted_walls.erase_cell(cell)
 	if idx >= 0:
-		tilemap.set_cell(cell, 0, Vector2i(idx, 0))
-	else:
-		tilemap.erase_cell(cell)
+		(painted_walls if covered else tilemap).set_cell(cell, 0, Vector2i(idx, 0))
+
+
+## A cell that changed during play: the minimap follows.
+func _repaint_cell(cell: Vector2i) -> void:
+	_paint_cell(cell)
+	minimap.update_cell(map, cell)
 
 
 ## Story flags can reveal tiles (Echo Sight stones, the root bridge).
@@ -211,7 +247,7 @@ func _on_flag_changed(_flag: String, _value: Variant) -> void:
 	if map == null:
 		return
 	for cell in map.apply_overrides(GameState.get_flag):
-		_paint_cell(cell)
+		_repaint_cell(cell)
 	_apply_tint()
 	# Tide Call can flood the ground under the party: step back to dry land.
 	var lead := leader()
@@ -231,8 +267,17 @@ func _on_flag_changed(_flag: String, _value: Variant) -> void:
 		if def.has("show_if_flag") and GameState.get_flag(def["show_if_flag"]) and not npcs.any(func(n: Dictionary) -> bool: return n["def"] == def) \
 				and not (def.has("hide_if_flag") and GameState.get_flag(def["hide_if_flag"])):
 			npcs.append({"node": _spawn_member(def.get("character", ""), MapData.cell_to_feet(def["cell"]), def.get("facing", "down")), "def": def})
+	_update_alerts()
 
 
+## A "!" over everyone whose next line moves the story on.
+func _update_alerts() -> void:
+	for npc in npcs:
+		var scene_id := pick(npc["def"].get("talk", []))
+		npc["node"].set_alert(scene_id != "" and not npc["def"].has("encounter") and Dialogue.moves_story(scene_id))
+
+
+## Saved tile if it is still valid, else the named spawn, else "start".
 func _pick_start(spawn_name: String) -> Dictionary:
 	if spawn_name != "" and map.spawns.has(spawn_name):
 		return map.spawns[spawn_name]
@@ -292,12 +337,21 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if InputManager.current_mode() == InputManager.Mode.EXPLORE:
+	var exploring := InputManager.current_mode() == InputManager.Mode.EXPLORE
+	if exploring:
 		GameState.add_playtime(delta)
+	hud_layer.visible = InputManager.current_mode() in [InputManager.Mode.EXPLORE, InputManager.Mode.TRANSITION, InputManager.Mode.CUTSCENE]
+	minimap.visible = GameState.setting("minimap")
+	if exploring and leader():
+		var marks: Array[Vector2] = []
+		for npc in npcs:
+			if npc["node"].alert.visible:
+				marks.append(npc["node"].global_position)
+		minimap.set_party(leader().global_position, marks)
 	_update_watchers(delta)
 	if _label_time > 0.0:
 		_label_time -= delta
-		map_label.visible = _label_time > 0.0
+		location_tag.visible = _label_time > 0.0
 	var mode := InputManager.Mode.EXPLORE
 	if InputManager.current_mode() != mode or transitioning:
 		return
@@ -489,8 +543,8 @@ func _root_grip(lead: PartyMember, crate: Vector2i) -> void:
 		dialogue.play_scene("grip_no_room")
 		return
 	map.move_movable(crate, here)
-	_paint_cell(crate)
-	_paint_cell(here)
+	_repaint_cell(crate)
+	_repaint_cell(here)
 	lead.place_at(MapData.cell_to_feet(back), lead.facing)
 	trail.reset(lead.global_position)
 	var f := follower()
@@ -623,7 +677,8 @@ func start_encounter(npc: Dictionary) -> void:
 		await dialogue.finished
 	var battle := Battle.new()
 	battle.auto_judge = battle_auto_judge
-	battle.speed = battle_speed
+	battle.speed = battle_speed * float(GameState.setting("battle_speed"))
+	battle.map_id = map.id
 	add_child(battle)
 	battle.start(enc["id"])
 	var result: String = await battle.ended

@@ -148,6 +148,11 @@ func tile_name(cell: Vector2i) -> String:
 	return _ground(cell)
 
 
+## What the map file puts here, ignoring crates and story changes.
+func base_tile_name(cell: Vector2i) -> String:
+	return legend.get(rows[cell.y][cell.x], "") if in_bounds(cell) else ""
+
+
 ## The tile under any crate: an override (tides, levers) or the map itself.
 func _ground(cell: Vector2i) -> String:
 	if _override_tiles.has(cell):
@@ -197,7 +202,7 @@ func validate_self() -> Array[String]:
 		if not tile_defs().has(legend[ch]):
 			e.append(p + "legend '%s' -> unknown tile '%s'" % [ch, legend[ch]])
 	if width * TILE < 240 or height * TILE < 160:
-		e.append(p + "is smaller than one screen (240x160)")
+		e.append(p + "is smaller than 240x160 pixels")
 	for s: String in spawns:
 		var c: Vector2i = spawns[s]["cell"]
 		if not is_walkable(c):

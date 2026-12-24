@@ -123,6 +123,11 @@ func next_actor() -> Dictionary:
 	return {}
 
 
+## Who still acts this round, in order.
+func upcoming() -> Array[Dictionary]:
+	return _queue.filter(func(u: Dictionary) -> bool: return u["token"] and u["hp"] > 0)
+
+
 static func speed(u: Dictionary) -> float:
 	return float(u["spd"]) * (SLOW_MULT if has_status(u, "slow") else 1.0)
 
